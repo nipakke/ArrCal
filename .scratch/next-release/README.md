@@ -1,6 +1,6 @@
 ---
 status: idea
-blocked-by: [frontend-polish, queue-status]
+blocked-by: [queue-status]
 ---
 
 # Next 1.x release
@@ -16,3 +16,4 @@ Everything lands on `main` in squash-merged PRs, then the user bumps `version` i
 - `CACHE_TTL=0` disables the cache and `RATE_LIMIT=0` disables the limiter.
 - The API no longer sends `Access-Control-Allow-Origin`, so other websites cannot read it from a browser.
 - The image is also built for `linux/arm64`, has a health check on `/healthz`, and stops at once instead of after 10 seconds.
+- Frontend: the month is in the URL, a refresh button with the time of the data, status icons, a week start setting, local date formats, agenda by default on small screens, a line marking today in the agenda, and a font served by ArrCal itself.

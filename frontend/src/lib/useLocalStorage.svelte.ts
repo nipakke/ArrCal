@@ -33,20 +33,17 @@ export function useLocalStorage<T>(
 
   let stored = $state<T>(read());
 
-  $effect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(stored));
-    } catch {
-      // Storage can be unavailable or full; the in-memory value still works.
-    }
-  });
-
   return {
     get value(): T {
       return stored;
     },
     set value(v: T) {
       stored = v;
+      try {
+        localStorage.setItem(key, JSON.stringify(v));
+      } catch {
+        // Storage can be unavailable or full; the in-memory value still works.
+      }
     },
   };
 }

@@ -47,5 +47,5 @@ description: Use when changing the PHP backend (bin/server, src/Kernel/, src/Han
 
 1. Add the case in `src/Domain/MediaStatus.php`, and produce it in `RadarrMapper` or `SonarrMapper`.
 2. Add it to `MediaStatus` in `frontend/src/lib/api.ts` and include it in the demo data in `demo-calendar.ts`.
-3. Map its colour in both `EntryBadge.svelte` and `AgendaView.svelte`.
-4. Add it to `STATUS_VALUES` in `frontend/src/lib/settings.ts` and to the status filter in `SettingsDropdown.svelte`.
+3. Add its label, classes and icon paths to `STATUS_DISPLAY` in `frontend/src/lib/display.ts`; the views, legend and filter pick it up.
+4. Add it to `STATUS_VALUES` in `frontend/src/lib/settings.ts`.

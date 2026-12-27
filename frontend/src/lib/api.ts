@@ -1,3 +1,5 @@
+import { ApiError, parseRetryAfter } from './calendarRequest.js';
+
 export type MediaStatus = 'downloaded' | 'missing' | 'upcoming' | 'error';
 
 export type ReleaseType = 'cinema' | 'digital' | 'physical';
@@ -56,12 +58,14 @@ const BASE = '/api';
 /**
  * Fetch calendar data for a given month.
  * @param month - YYYY-MM format
- * @param signal - abort signal for cancelled requests
+ * @param options - abort signal and force-refresh flag
  */
 export async function fetchCalendar(
   month: string,
-  signal?: AbortSignal,
+  options: { signal?: AbortSignal; refresh?: boolean } = {},
 ): Promise<CalendarResponse> {
+  const { signal, refresh = false } = options;
+
   // DEMO mode: deterministic mock data, no network — dynamic import allows Vite
   // to tree-shake the entire demo-calendar module from production builds
   if (import.meta.env.VITE_DEMO) {
@@ -70,11 +74,15 @@ export async function fetchCalendar(
   }
 
   // PRODUCTION: fetch from server
-  const res = await fetch(`${BASE}/calendar?month=${encodeURIComponent(month)}`, { signal });
+  const params = new URLSearchParams({ month });
+  if (refresh) params.set('refresh', '1');
+  const res = await fetch(`${BASE}/calendar?${params}`, { signal });
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: 'Unknown error' }));
-    throw new Error(body.error ?? `HTTP ${res.status}`);
+    const body = await res.json().catch(() => ({ error: null }));
+    const message =
+      typeof body?.error === 'string' && body.error ? body.error : `HTTP ${res.status}`;
+    throw new ApiError(message, res.status, parseRetryAfter(res.headers.get('Retry-After')));
   }
 
   return res.json() as Promise<CalendarResponse>;
