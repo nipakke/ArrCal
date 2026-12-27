@@ -104,12 +104,14 @@
         {currentMonth}
         services={serviceList}
         {weekStart}
+        showCovers={effectiveSettings.covers}
       />
     {:else if query.data}
       <AgendaView
         {cells}
         {today}
         services={serviceList}
+        showCovers={effectiveSettings.covers}
       />
     {/if}
 
@@ -230,6 +232,7 @@
     service: storedSettings.value.service ?? 'all',
     status: storedSettings.value.status ?? 'all',
     weekStart: storedSettings.value.weekStart ?? 'auto',
+    covers: storedSettings.value.covers ?? true,
   });
 
   let weekStart = $derived(resolveWeekStart(effectiveSettings.weekStart));

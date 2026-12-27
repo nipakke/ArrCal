@@ -37,22 +37,35 @@ final class RateLimiter
      *
      * Defaults to 120 requests per 60 seconds (2 req/s sustained, 120 burst).
      */
-    public function __construct()
+    public function __construct(int $limit, int $window)
     {
-        // Leading digits only: the .env loader keeps inline comments in the value.
-        $limit = preg_match('/^\s*(\d+)/', (string) getenv('RATE_LIMIT'), $matches) === 1
-            ? (int) $matches[1]
-            : 120;
-
-        $rawWindow = getenv('RATE_LIMIT_WINDOW');
-        $window = $rawWindow === false || trim($rawWindow) === ''
-            ? 60
-            : (int) trim($rawWindow);
-
         $this->enabled = $limit > 0;
         $this->maxTokens = $limit;
         $this->windowSeconds = max(1, $window);
         $this->refillRate = $this->enabled ? $this->maxTokens / $this->windowSeconds : 0.0;
+    }
+
+    /**
+     * Read a request limit from the environment.
+     *
+     * Leading digits only: the .env loader keeps inline comments in the value.
+     */
+    public static function limitFromEnv(): int
+    {
+        $raw = \getenv('RATE_LIMIT');
+
+        return $raw !== false && \preg_match('/^\s*(\d+)/', $raw, $matches) === 1
+            ? (int) $matches[1]
+            : 120;
+    }
+
+    public static function windowFromEnv(): int
+    {
+        $raw = \getenv('RATE_LIMIT_WINDOW');
+
+        return $raw === false || \trim($raw) === ''
+            ? 60
+            : (int) \trim($raw);
     }
 
     public function isEnabled(): bool

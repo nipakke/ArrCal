@@ -12,7 +12,7 @@
     <div class="relative z-10 opacity-77 hover:opacity-100 transition-all duration-150 p-0.5">
     <div class="space-y-0.5">
       {#each entries as entry (entry.id)}
-        <EntryBadge {entry} {services} />
+        <EntryBadge {entry} {services} {showCovers} />
       {/each}
     </div>
   </div>
@@ -28,11 +28,13 @@
     today = '',
     currentMonth = '',
     services = [] as ServiceStatus[],
+    showCovers = true,
   }: {
     cell: CalendarCellType;
     today?: string;
     currentMonth?: string;
     services?: ServiceStatus[];
+    showCovers?: boolean;
   } = $props();
 
   const isToday = $derived(cell.date === today);

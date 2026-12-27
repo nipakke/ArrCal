@@ -77,6 +77,17 @@
         </label>
       {/each}
     </fieldset>
+
+    <label class="flex items-center justify-between gap-2 w-full text-sm max-md:text-base max-md:min-h-11 px-3 py-2 border-t border-base-300 mt-1 hover:bg-base-300 transition-colors cursor-pointer">
+      <span>Show covers</span>
+      <input
+        type="checkbox"
+        role="switch"
+        class="toggle toggle-sm toggle-primary"
+        checked={settings.covers}
+        onchange={(e) => select({ covers: e.currentTarget.checked })}
+      />
+    </label>
   </div>
 </details>
 

@@ -1,21 +1,23 @@
 {#snippet entryBody(entry: CalendarEntry)}
   <div class="flex-1 min-w-0">
     <div class="flex items-center gap-1.5 min-w-0">
-      <StatusIcon status={entry.status} extraClass="size-4" />
+      {#if !showCovers}
+        <StatusIcon status={entry.status} extraClass="size-4" />
+      {/if}
       <span class="text-base font-medium truncate min-w-0">
         {displayTitle(entry)}
       </span>
     </div>
     {#if subtitle(entry)}
-      <span class="text-sm opacity-70 truncate block">
-        {subtitle(entry)}
+      <span class="flex gap-1 text-sm opacity-70">
+        <span class="truncate">{subtitle(entry)}</span>
+        {#if episodeTag(entry)}
+          <span class="shrink-0">({episodeTag(entry)})</span>
+        {/if}
       </span>
     {/if}
   </div>
   <div class="flex items-center gap-3 shrink-0">
-    {#if episodeTag(entry)}
-      <span class="text-sm opacity-70">{episodeTag(entry)}</span>
-    {/if}
     {#if releaseTypeLabel(entry)}
       <span class="text-sm opacity-70">{releaseTypeLabel(entry)}</span>
     {/if}
@@ -28,7 +30,7 @@
   </div>
 {/snippet}
 
-<div class="divide-y divide-base-300">
+<div class="w-full max-w-3xl mx-auto divide-y divide-base-300">
   {#each items as item (item.kind === 'today' ? `today-${item.date}` : item.cell.date)}
     {#if item.kind === 'today'}
       <div class="flex items-center gap-3 py-3 text-primary">
@@ -56,12 +58,18 @@
                 href={entry.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="flex items-start gap-3 px-3 py-2.5 border-l-[3px] no-underline rounded-r-lg transition-all duration-150 hover:brightness-125 {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}"
+                class="flex items-start gap-3 px-3 py-2 border-l-[3px] no-underline rounded-r-lg transition-all duration-150 hover:brightness-125 {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}"
               >
+                {#if showCovers}
+                  <Cover coverUrl={entry.coverUrl} status={entry.status} class="w-14" />
+                {/if}
                 {@render entryBody(entry)}
               </a>
             {:else}
-              <div class="flex items-start gap-3 px-3 py-2.5 border-l-[3px] rounded-r-lg {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}">
+              <div class="flex items-start gap-3 px-3 py-2 border-l-[3px] rounded-r-lg {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}">
+                {#if showCovers}
+                  <Cover coverUrl={entry.coverUrl} status={entry.status} class="w-14" />
+                {/if}
                 {@render entryBody(entry)}
               </div>
             {/if}
@@ -92,16 +100,19 @@
   } from '../lib/display.js';
   import type { CalendarCell } from '../lib/grid.js';
   import { findService, serviceColor } from '../lib/sourceColor.js';
+  import Cover from './Cover.svelte';
   import StatusIcon from './StatusIcon.svelte';
 
   let {
     cells = [] as CalendarCell[],
     today,
     services = [] as ServiceStatus[],
+    showCovers = true,
   }: {
     cells?: CalendarCell[];
     today: string;
     services?: ServiceStatus[];
+    showCovers?: boolean;
   } = $props();
 
   /** Days that have at least one entry, sorted chronologically. */

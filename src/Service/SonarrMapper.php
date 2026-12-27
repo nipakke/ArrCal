@@ -51,6 +51,8 @@ final class SonarrMapper implements ArrMapper
             $seriesSlug = $series['titleSlug'] ?? $series['slug'] ?? null;
             $seasonNumber = $episode['seasonNumber'] ?? null;
             $episodeNumber = $episode['episodeNumber'] ?? null;
+            $seriesId = $series['id'] ?? null;
+            $poster = CoverUrl::posterInfo($series['images'] ?? null);
 
             $records[] = new EpisodeRecord(
                 id: $id,
@@ -61,6 +63,9 @@ final class SonarrMapper implements ArrMapper
                 seriesSlug: \is_string($seriesSlug) ? $seriesSlug : null,
                 seasonNumber: \is_int($seasonNumber) ? $seasonNumber : null,
                 episodeNumber: \is_int($episodeNumber) ? $episodeNumber : null,
+                seriesId: \is_int($seriesId) ? $seriesId : null,
+                hasPoster: $poster['hasPoster'],
+                posterVersion: $poster['version'],
             );
         }
 
@@ -139,12 +144,16 @@ final class SonarrMapper implements ArrMapper
             $url = $record->seriesSlug !== null && $instance->publicUrl !== null
                 ? "{$instance->publicUrl}/series/{$record->seriesSlug}"
                 : null;
+            $coverUrl = $record->seriesId !== null && $record->hasPoster
+                ? CoverUrl::forEntry($instance->id, $record->seriesId, $record->posterVersion)
+                : null;
 
             $entries[] = new EpisodeEntry(
                 id: "{$instance->id}:{$record->id}",
                 instanceId: $instance->id,
                 status: $mediaStatus,
                 url: $url,
+                coverUrl: $coverUrl,
                 title: $record->title,
                 seriesTitle: $record->seriesTitle,
                 season: $record->seasonNumber,

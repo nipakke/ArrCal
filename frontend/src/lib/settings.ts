@@ -16,6 +16,7 @@ export interface Settings {
   service: ServiceFilter;
   status: StatusFilter;
   weekStart: WeekStartSetting;
+  covers: boolean;
 }
 
 function allowed<T extends string>(value: unknown, values: readonly T[]): T | undefined {
@@ -38,5 +39,6 @@ export function normalizeSavedSettings(raw: unknown): Partial<Settings> {
       : {}),
     ...(status !== undefined ? { status } : {}),
     ...(weekStart !== undefined ? { weekStart } : {}),
+    ...(typeof source.covers === 'boolean' ? { covers: source.covers } : {}),
   };
 }

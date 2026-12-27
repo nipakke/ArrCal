@@ -78,6 +78,38 @@ function pick<T>(arr: readonly T[], rng: () => number): T {
   return arr[Math.floor(rng() * arr.length)];
 }
 
+const COVER_PALETTES = [
+  ['#1e1b4b', '#818cf8'],
+  ['#3b0764', '#e879f9'],
+  ['#134e4a', '#2dd4bf'],
+  ['#7c2d12', '#fb923c'],
+] as const;
+
+function hashString(value: string): number {
+  let hash = 5381;
+  for (let i = 0; i < value.length; i++) {
+    hash = ((hash << 5) + hash) ^ value.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
+/** Inline SVG data URI so demo covers never make a network request. */
+function demoCoverUrl(title: string): string {
+  const index = hashString(title) % COVER_PALETTES.length;
+  const [from, to] = COVER_PALETTES[index];
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="240" viewBox="0 0 160 240">` +
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/>` +
+    `</linearGradient></defs>` +
+    `<rect width="160" height="240" fill="url(#g)"/>` +
+    `<circle cx="118" cy="58" r="30" fill="#ffffff" fill-opacity="0.22"/>` +
+    `<path d="M0 190 L48 132 L88 176 L116 148 L160 198 L160 240 L0 240 Z" fill="#000000" fill-opacity="0.28"/>` +
+    `</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 function formatDate(y: number, m: number, d: number): string {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
@@ -114,6 +146,7 @@ export function generateDemoCalendar(month: string): CalendarResponse {
     if (isMovie) {
       const inst = pick(movieInstances, rng);
       const releaseType = pick(RELEASE_TYPES, rng);
+      const title = pick(MOVIE_TITLES, rng);
 
       entries.push({
         id: `${inst.id}:${i}:${releaseType}`,
@@ -121,7 +154,8 @@ export function generateDemoCalendar(month: string): CalendarResponse {
         instanceId: inst.id,
         status: pick(STATUS_POOL, rng),
         url: null,
-        title: pick(MOVIE_TITLES, rng),
+        coverUrl: demoCoverUrl(title),
+        title,
         date,
         releaseType,
         genres: [pick(GENRES, rng)],
@@ -129,6 +163,7 @@ export function generateDemoCalendar(month: string): CalendarResponse {
     } else {
       const inst = pick(seriesInstances, rng);
       const episode = 1 + Math.floor(rng() * 12);
+      const seriesTitle = pick(SERIES_TITLES, rng);
 
       entries.push({
         id: `${inst.id}:${i}`,
@@ -136,8 +171,9 @@ export function generateDemoCalendar(month: string): CalendarResponse {
         instanceId: inst.id,
         status: pick(STATUS_POOL, rng),
         url: null,
+        coverUrl: demoCoverUrl(seriesTitle),
         title: `Episode ${episode}`,
-        seriesTitle: pick(SERIES_TITLES, rng),
+        seriesTitle,
         season: 1 + Math.floor(rng() * 6),
         episode,
         // Midday UTC keeps the show on the same day in most timezones.

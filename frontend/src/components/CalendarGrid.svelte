@@ -1,5 +1,5 @@
 <div class="overflow-x-auto">
-  <div class="min-w-[800px]">
+  <div class="min-w-[800px] {showCovers ? 'max-md:min-w-[1180px]' : ''}">
     <!-- Day headers -->
     <div class="grid grid-cols-7 mb-1">
       {#each dayHeaders as header}
@@ -12,7 +12,7 @@
     <!-- Calendar grid -->
     <div class="grid grid-cols-7 gap-px bg-base-300/40 rounded-box overflow-hidden border border-base-300">
       {#each cells as cell (cell.date)}
-        <CalendarCell {cell} {today} {currentMonth} {services} />
+        <CalendarCell {cell} {today} {currentMonth} {services} {showCovers} />
       {/each}
     </div>
   </div>
@@ -30,12 +30,14 @@
     currentMonth = '',
     services = [] as ServiceStatus[],
     weekStart = 0,
+    showCovers = true,
   }: {
     cells?: CalendarCellType[];
     today?: string;
     currentMonth?: string;
     services?: ServiceStatus[];
     weekStart?: number;
+    showCovers?: boolean;
   } = $props();
 
   const dayHeaders = $derived(weekdayLabels(weekStart));
