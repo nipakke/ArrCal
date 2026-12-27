@@ -6,9 +6,6 @@ namespace ArrCal\Domain;
 
 final readonly class MovieEntry
 {
-    /**
-     * @param  list<string>  $genres
-     */
     public function __construct(
         public string $id,
         public string $instanceId,
@@ -18,11 +15,10 @@ final readonly class MovieEntry
         public string $title,
         public string $date,
         public string $releaseType,
-        public array $genres,
     ) {}
 
     /**
-     * @return array{id: string, type: string, instanceId: string, status: string, url: string|null, coverUrl: string|null, title: string, date: string, releaseType: string, genres: list<string>}
+     * @return array{id: string, type: string, instanceId: string, status: string, url: string|null, coverUrl: string|null, title: string, date: string, releaseType: string}
      */
     public function toArray(): array
     {
@@ -36,7 +32,6 @@ final readonly class MovieEntry
             'title' => $this->title,
             'date' => $this->date,
             'releaseType' => $this->releaseType,
-            'genres' => $this->genres,
         ];
     }
 

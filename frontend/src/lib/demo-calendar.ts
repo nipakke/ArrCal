@@ -35,17 +35,6 @@ const SERIES_TITLES = [
 
 const RELEASE_TYPES: ReleaseType[] = ['cinema', 'digital', 'physical'];
 
-const GENRES = [
-  'Drama',
-  'Comedy',
-  'Thriller',
-  'Science Fiction',
-  'Fantasy',
-  'Mystery',
-  'Documentary',
-  'Adventure',
-] as const;
-
 const STATUS_POOL: MediaStatus[] = ['downloaded', 'downloading', 'queued', 'upcoming', 'missing'];
 
 const DEMO_SERVICES = [
@@ -158,7 +147,6 @@ export function generateDemoCalendar(month: string): CalendarResponse {
         title,
         date,
         releaseType,
-        genres: [pick(GENRES, rng)],
       });
     } else {
       const inst = pick(seriesInstances, rng);

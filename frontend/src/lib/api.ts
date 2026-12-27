@@ -19,7 +19,6 @@ export interface MovieEntry extends EntryBase {
   type: 'movie';
   date: string;
   releaseType: ReleaseType;
-  genres: string[];
 }
 
 export interface EpisodeEntry extends EntryBase {

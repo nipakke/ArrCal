@@ -184,8 +184,7 @@ Response shape:
       "coverUrl": "/api/covers/radarr-1/42?v=7a310f7a3ef48e2832b9",
       "title": "Example",
       "date": "2026-06-12",
-      "releaseType": "digital",
-      "genres": ["Drama"]
+      "releaseType": "digital"
     },
     {
       "id": "sonarr-1:981",

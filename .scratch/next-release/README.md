@@ -8,7 +8,7 @@ Everything lands on `main` in squash-merged PRs, then the user bumps `version` i
 
 ## Release notes must mention
 
-- `/api/calendar` has a new response: a flat `entries` list and a flat `services` list instead of `calendarCells`. The `tz` parameter and `/api/config` are gone.
+- `/api/calendar` has a new response: a flat `entries` list and a flat `services` list instead of `calendarCells`. The `tz` parameter, `/api/config` and the movie `genres` are gone.
 - `/api/calendar` accepts only `month=YYYY-MM`; the separate `year` parameter is gone, and invalid values return a 400.
 - `TRUST_PROXY` now defaults to `auto`. Set `TRUST_PROXY=0` when there is no proxy.
 - Data older than `CACHE_TTL` is shown at once and refreshed in the background, and stays visible with an error when an instance is down.
