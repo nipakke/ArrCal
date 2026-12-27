@@ -1,8 +1,9 @@
 {#snippet badgeContent()}
   {#if showCovers}
-    <Cover coverUrl={entry.coverUrl} class="w-10" />
+    <Cover coverUrl={entry.coverUrl} status={entry.status} class="w-10" />
+  {:else}
+    <StatusIcon status={entry.status} extraClass="size-3.5 mt-0.5" />
   {/if}
-  <StatusIcon status={entry.status} extraClass="size-3.5 mt-0.5" />
   <span class="min-w-0 flex-1">
     <span class="block text-sm truncate leading-tight" title={displayTitleTooltip}>
       {title}

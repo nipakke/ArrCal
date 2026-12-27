@@ -1,7 +1,9 @@
 {#snippet entryBody(entry: CalendarEntry)}
   <div class="flex-1 min-w-0">
     <div class="flex items-center gap-1.5 min-w-0">
-      <StatusIcon status={entry.status} extraClass="size-4" />
+      {#if !showCovers}
+        <StatusIcon status={entry.status} extraClass="size-4" />
+      {/if}
       <span class="text-base font-medium truncate min-w-0">
         {displayTitle(entry)}
       </span>
@@ -59,14 +61,14 @@
                 class="flex items-start gap-3 px-3 py-2 border-l-[3px] no-underline rounded-r-lg transition-all duration-150 hover:brightness-125 {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}"
               >
                 {#if showCovers}
-                  <Cover coverUrl={entry.coverUrl} class="w-14" />
+                  <Cover coverUrl={entry.coverUrl} status={entry.status} class="w-14" />
                 {/if}
                 {@render entryBody(entry)}
               </a>
             {:else}
               <div class="flex items-start gap-3 px-3 py-2 border-l-[3px] rounded-r-lg {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}">
                 {#if showCovers}
-                  <Cover coverUrl={entry.coverUrl} class="w-14" />
+                  <Cover coverUrl={entry.coverUrl} status={entry.status} class="w-14" />
                 {/if}
                 {@render entryBody(entry)}
               </div>
