@@ -46,6 +46,8 @@ final class SonarrMapper implements ArrMapper
             }
 
             $series = \is_array($episode['series'] ?? null) ? $episode['series'] : [];
+            $seriesGenres = $series['genres'] ?? null;
+            $seriesTags = $series['tags'] ?? null;
 
             $seriesTitle = $series['title'] ?? null;
             $seriesSlug = $series['titleSlug'] ?? $series['slug'] ?? null;
@@ -61,6 +63,8 @@ final class SonarrMapper implements ArrMapper
                 seriesSlug: \is_string($seriesSlug) ? $seriesSlug : null,
                 seasonNumber: \is_int($seasonNumber) ? $seasonNumber : null,
                 episodeNumber: \is_int($episodeNumber) ? $episodeNumber : null,
+                genres: RecordFields::genres($seriesGenres),
+                tags: RecordFields::tagIds($seriesTags),
             );
         }
 
@@ -101,6 +105,7 @@ final class SonarrMapper implements ArrMapper
     /**
      * @param  array<int, mixed>  $records
      * @param  array<int, MediaStatus>  $queueStatuses
+     * @param  array<int, string>  $tagLabels
      * @return list<EpisodeEntry>
      */
     public function toEntries(
@@ -109,6 +114,7 @@ final class SonarrMapper implements ArrMapper
         \DateTimeImmutable $rangeStart,
         \DateTimeImmutable $rangeEnd,
         array $queueStatuses = [],
+        array $tagLabels = [],
     ): array {
         $entries = [];
         $rangeStartDate = $rangeStart->format('Y-m-d');
@@ -150,6 +156,8 @@ final class SonarrMapper implements ArrMapper
                 season: $record->seasonNumber,
                 episode: $record->episodeNumber,
                 airDateUtc: $record->airDateUtc,
+                genres: $record->genres,
+                tags: RecordFields::labelsFor($record->tags, $tagLabels),
             );
         }
 

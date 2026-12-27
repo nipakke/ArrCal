@@ -44,7 +44,8 @@ final class RadarrMapper implements ArrMapper
                 id: $id,
                 title: (string) ($movie['title'] ?? ''),
                 titleSlug: \is_string($titleSlug) ? $titleSlug : null,
-                genres: self::normalizeGenres($movie['genres'] ?? null),
+                genres: RecordFields::genres($movie['genres'] ?? null),
+                tags: RecordFields::tagIds($movie['tags'] ?? null),
                 hasFile: (bool) ($movie['hasFile'] ?? false),
                 status: (string) ($movie['status'] ?? ''),
                 isAvailable: (bool) ($movie['isAvailable'] ?? false),
@@ -91,6 +92,7 @@ final class RadarrMapper implements ArrMapper
     /**
      * @param  array<int, mixed>  $records
      * @param  array<int, MediaStatus>  $queueStatuses
+     * @param  array<int, string>  $tagLabels
      * @return list<MovieEntry>
      */
     public function toEntries(
@@ -99,6 +101,7 @@ final class RadarrMapper implements ArrMapper
         \DateTimeImmutable $rangeStart,
         \DateTimeImmutable $rangeEnd,
         array $queueStatuses = [],
+        array $tagLabels = [],
     ): array {
         $entries = [];
         $rangeStartDate = $rangeStart->format('Y-m-d');
@@ -120,7 +123,7 @@ final class RadarrMapper implements ArrMapper
                     continue;
                 }
 
-                $entries[] = $this->toEntry($record, $date, $releaseType, $instance, $queueStatuses);
+                $entries[] = $this->toEntry($record, $date, $releaseType, $instance, $queueStatuses, $tagLabels);
             }
         }
 
@@ -129,6 +132,7 @@ final class RadarrMapper implements ArrMapper
 
     /**
      * @param  array<int, MediaStatus>  $queueStatuses
+     * @param  array<int, string>  $tagLabels
      */
     private function toEntry(
         MovieRecord $record,
@@ -136,6 +140,7 @@ final class RadarrMapper implements ArrMapper
         string $releaseType,
         ArrInstance $instance,
         array $queueStatuses = [],
+        array $tagLabels = [],
     ): MovieEntry {
         $queueStatus = $queueStatuses[$record->id] ?? null;
 
@@ -160,27 +165,8 @@ final class RadarrMapper implements ArrMapper
             date: $date,
             releaseType: $releaseType,
             genres: $record->genres,
+            tags: RecordFields::labelsFor($record->tags, $tagLabels),
         );
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function normalizeGenres(mixed $value): array
-    {
-        if (! \is_array($value)) {
-            return [];
-        }
-
-        $genres = [];
-
-        foreach ($value as $genre) {
-            if (\is_string($genre)) {
-                $genres[] = $genre;
-            }
-        }
-
-        return $genres;
     }
 
     private static function normalizeDate(mixed $value): ?string

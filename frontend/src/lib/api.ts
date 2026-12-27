@@ -19,6 +19,7 @@ export interface MovieEntry extends EntryBase {
   date: string;
   releaseType: ReleaseType;
   genres: string[];
+  tags: string[];
 }
 
 export interface EpisodeEntry extends EntryBase {
@@ -27,6 +28,8 @@ export interface EpisodeEntry extends EntryBase {
   season: number | null;
   episode: number | null;
   airDateUtc: string;
+  genres: string[];
+  tags: string[];
 }
 
 export type CalendarEntry = MovieEntry | EpisodeEntry;

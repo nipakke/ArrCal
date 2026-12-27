@@ -6,6 +6,10 @@ namespace ArrCal\Domain;
 
 final readonly class EpisodeEntry
 {
+    /**
+     * @param  list<string>  $genres
+     * @param  list<string>  $tags
+     */
     public function __construct(
         public string $id,
         public string $instanceId,
@@ -16,10 +20,12 @@ final readonly class EpisodeEntry
         public ?int $season,
         public ?int $episode,
         public string $airDateUtc,
+        public array $genres,
+        public array $tags,
     ) {}
 
     /**
-     * @return array{id: string, type: string, instanceId: string, status: string, url: string|null, title: string, seriesTitle: string|null, season: int|null, episode: int|null, airDateUtc: string}
+     * @return array{id: string, type: string, instanceId: string, status: string, url: string|null, title: string, seriesTitle: string|null, season: int|null, episode: int|null, airDateUtc: string, genres: list<string>, tags: list<string>}
      */
     public function toArray(): array
     {
@@ -34,6 +40,8 @@ final readonly class EpisodeEntry
             'season' => $this->season,
             'episode' => $this->episode,
             'airDateUtc' => $this->airDateUtc,
+            'genres' => $this->genres,
+            'tags' => $this->tags,
         ];
     }
 
