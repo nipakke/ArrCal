@@ -8,6 +8,7 @@ use ArrCal\Domain\ArrInstance;
 use ArrCal\Domain\MediaStatus;
 use ArrCal\Domain\MovieEntry;
 use ArrCal\Domain\MovieRecord;
+use ArrCal\Domain\QueueRecord;
 
 final class RadarrMapper implements ArrMapper
 {
@@ -57,7 +58,39 @@ final class RadarrMapper implements ArrMapper
     }
 
     /**
+     * @param  array<int, mixed>  $raw
+     * @return list<QueueRecord>
+     */
+    public function toQueueRecords(array $raw): array
+    {
+        $records = [];
+
+        foreach ($raw as $item) {
+            if (! \is_array($item)) {
+                continue;
+            }
+
+            $id = $item['movieId'] ?? null;
+            if (! \is_int($id)) {
+                continue;
+            }
+
+            $status = $item['status'] ?? null;
+            $state = $item['trackedDownloadState'] ?? null;
+
+            $records[] = new QueueRecord(
+                id: $id,
+                status: \is_string($status) ? $status : '',
+                trackedDownloadState: \is_string($state) ? $state : '',
+            );
+        }
+
+        return $records;
+    }
+
+    /**
      * @param  array<int, mixed>  $records
+     * @param  array<int, MediaStatus>  $queueStatuses
      * @return list<MovieEntry>
      */
     public function toEntries(
@@ -65,6 +98,7 @@ final class RadarrMapper implements ArrMapper
         ArrInstance $instance,
         \DateTimeImmutable $rangeStart,
         \DateTimeImmutable $rangeEnd,
+        array $queueStatuses = [],
     ): array {
         $entries = [];
         $rangeStartDate = $rangeStart->format('Y-m-d');
@@ -86,22 +120,30 @@ final class RadarrMapper implements ArrMapper
                     continue;
                 }
 
-                $entries[] = $this->toEntry($record, $date, $releaseType, $instance);
+                $entries[] = $this->toEntry($record, $date, $releaseType, $instance, $queueStatuses);
             }
         }
 
         return $entries;
     }
 
+    /**
+     * @param  array<int, MediaStatus>  $queueStatuses
+     */
     private function toEntry(
         MovieRecord $record,
         string $date,
         string $releaseType,
         ArrInstance $instance,
+        array $queueStatuses = [],
     ): MovieEntry {
+        $queueStatus = $queueStatuses[$record->id] ?? null;
+
         $mediaStatus = match (true) {
             $record->hasFile => MediaStatus::Downloaded,
             $record->status === 'deleted' => MediaStatus::Error,
+            $queueStatus === MediaStatus::Downloading => MediaStatus::Downloading,
+            $queueStatus === MediaStatus::Queued => MediaStatus::Queued,
             $record->isAvailable => MediaStatus::Missing,
             default => MediaStatus::Upcoming,
         };
