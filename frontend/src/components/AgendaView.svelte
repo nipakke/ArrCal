@@ -30,7 +30,7 @@
   </div>
 {/snippet}
 
-<div class="divide-y divide-base-300">
+<div class="w-full max-w-3xl mx-auto divide-y divide-base-300">
   {#each items as item (item.kind === 'today' ? `today-${item.date}` : item.cell.date)}
     {#if item.kind === 'today'}
       <div class="flex items-center gap-3 py-3 text-primary">
