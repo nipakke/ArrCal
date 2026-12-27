@@ -25,7 +25,6 @@ final class ArrClient
         \DateTimeImmutable $start,
         \DateTimeImmutable $end,
     ): PromiseInterface {
-        $service = $instance->type->serviceName();
         $utc = new \DateTimeZone('UTC');
         $url = \sprintf(
             '%s/api/v3/calendar?start=%s&end=%s&unmonitored=false%s',
@@ -34,6 +33,24 @@ final class ArrClient
             $end->setTimezone($utc)->format('Y-m-d\TH:i:s\Z'),
             $instance->type === ArrInstanceType::Sonarr ? '&includeSeries=true' : '',
         );
+
+        return $this->getJson($instance, $url);
+    }
+
+    /**
+     * @return PromiseInterface<array<int, mixed>>
+     */
+    public function fetchQueue(ArrInstance $instance): PromiseInterface
+    {
+        return $this->getJson($instance, \sprintf('%s/api/v3/queue/details', $instance->url));
+    }
+
+    /**
+     * @return PromiseInterface<array<int, mixed>>
+     */
+    private function getJson(ArrInstance $instance, string $url): PromiseInterface
+    {
+        $service = $instance->type->serviceName();
 
         return $this->browser->get(
             $url,

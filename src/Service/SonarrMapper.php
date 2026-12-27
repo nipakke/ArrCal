@@ -8,6 +8,7 @@ use ArrCal\Domain\ArrInstance;
 use ArrCal\Domain\EpisodeEntry;
 use ArrCal\Domain\EpisodeRecord;
 use ArrCal\Domain\MediaStatus;
+use ArrCal\Domain\QueueRecord;
 
 final class SonarrMapper implements ArrMapper
 {
@@ -67,7 +68,39 @@ final class SonarrMapper implements ArrMapper
     }
 
     /**
+     * @param  array<int, mixed>  $raw
+     * @return list<QueueRecord>
+     */
+    public function toQueueRecords(array $raw): array
+    {
+        $records = [];
+
+        foreach ($raw as $item) {
+            if (! \is_array($item)) {
+                continue;
+            }
+
+            $id = $item['episodeId'] ?? null;
+            if (! \is_int($id)) {
+                continue;
+            }
+
+            $status = $item['status'] ?? null;
+            $state = $item['trackedDownloadState'] ?? null;
+
+            $records[] = new QueueRecord(
+                id: $id,
+                status: \is_string($status) ? $status : '',
+                trackedDownloadState: \is_string($state) ? $state : '',
+            );
+        }
+
+        return $records;
+    }
+
+    /**
      * @param  array<int, mixed>  $records
+     * @param  array<int, MediaStatus>  $queueStatuses
      * @return list<EpisodeEntry>
      */
     public function toEntries(
@@ -75,6 +108,7 @@ final class SonarrMapper implements ArrMapper
         ArrInstance $instance,
         \DateTimeImmutable $rangeStart,
         \DateTimeImmutable $rangeEnd,
+        array $queueStatuses = [],
     ): array {
         $entries = [];
         $rangeStartDate = $rangeStart->format('Y-m-d');
@@ -92,8 +126,12 @@ final class SonarrMapper implements ArrMapper
                 continue;
             }
 
+            $queueStatus = $queueStatuses[$record->id] ?? null;
+
             $mediaStatus = match (true) {
                 $record->hasFile => MediaStatus::Downloaded,
+                $queueStatus === MediaStatus::Downloading => MediaStatus::Downloading,
+                $queueStatus === MediaStatus::Queued => MediaStatus::Queued,
                 new \DateTimeImmutable($record->airDateUtc) > $now => MediaStatus::Upcoming,
                 default => MediaStatus::Missing,
             };

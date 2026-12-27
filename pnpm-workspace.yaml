@@ -1,6 +1,4 @@
 packages:
   - 'frontend'
-minimumReleaseAgeExclude:
-  - daisyui@5.6.6
 onlyBuiltDependencies:
   - '@parcel/watcher'

@@ -21,6 +21,7 @@
 <script lang="ts">
   import CalendarCell from './CalendarCell.svelte';
   import type { ServiceStatus } from '../lib/api.js';
+  import { weekdayLabels } from '../lib/display.js';
   import type { CalendarCell as CalendarCellType } from '../lib/grid.js';
 
   let {
@@ -28,12 +29,14 @@
     today = '',
     currentMonth = '',
     services = [] as ServiceStatus[],
+    weekStart = 0,
   }: {
     cells?: CalendarCellType[];
     today?: string;
     currentMonth?: string;
     services?: ServiceStatus[];
+    weekStart?: number;
   } = $props();
 
-  const dayHeaders = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dayHeaders = $derived(weekdayLabels(weekStart));
 </script>

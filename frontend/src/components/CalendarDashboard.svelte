@@ -1,3 +1,5 @@
+<svelte:window onpopstate={syncUrlState} onkeydown={handleGlobalKeydown} />
+
 <div class="min-h-screen flex flex-col px-4 md:px-8 max-w-7xl mx-auto">
   <!-- Header -->
   <header class="flex items-center justify-between mb-6 pt-4 pb-2">
@@ -35,10 +37,15 @@
     {prevMonth}
     {nextMonth}
     {monthName}
-    settings={settings.value}
+    settings={effectiveSettings}
     {radarrInstances}
     {sonarrInstances}
     isTodayMonth={currentMonth === today.slice(0, 7)}
+    canPrev={prevMonth >= MONTH_MIN}
+    canNext={nextMonth <= MONTH_MAX}
+    {updatedAtLabel}
+    refreshing={refreshBusy}
+    onRefresh={refresh}
     onMonthChange={handleMonthChange}
     onSettingsChange={handleSettingsChange}
   />
@@ -59,8 +66,8 @@
   <!-- Error banner (total failure) -->
   {#if query.isError}
     <div class="alert alert-error mb-4">
-      <span>{query.error?.message ?? 'Failed to load calendar'}</span>
-      <button onclick={retry} class="btn btn-sm btn-ghost">Retry</button>
+      <span>{errorMessage ?? 'Failed to load calendar'}</span>
+      <button type="button" onclick={retry} class="btn btn-sm btn-ghost">Retry</button>
     </div>
   {/if}
 
@@ -90,12 +97,13 @@
     </div>
   {:else}
     <!-- Calendar / Agenda (the agenda would claim "no entries" before data arrives) -->
-    {#if settings.value.view === 'month'}
+    {#if effectiveSettings.view === 'month'}
       <CalendarGrid
         {cells}
         {today}
         {currentMonth}
         services={serviceList}
+        {weekStart}
       />
     {:else if query.data}
       <AgendaView
@@ -107,74 +115,98 @@
 
     <!-- Legend -->
     <div class="mt-4 space-y-1.5 text-sm">
-    <div class="flex items-center gap-8">
-      <span class="font-semibold opacity-70 w-16 shrink-0">Source:</span>
-      <div class="flex items-center gap-8 flex-wrap">
-        {#each sonarrInstances as inst, i}
-          <span class="flex items-center gap-1.5">
-            <span class="inline-block w-0 h-4 border-l-[3px] {sourceColor('sonarr', i, 'legend')}"></span>
-            {inst.label ?? 'Sonarr'}
-          </span>
-        {/each}
-        {#each radarrInstances as inst, i}
-          <span class="flex items-center gap-1.5">
-            <span class="inline-block w-0 h-4 border-l-[3px] {sourceColor('radarr', i, 'legend')}"></span>
-            {inst.label ?? 'Radarr'}
-          </span>
-        {/each}
+      <div class="flex items-center gap-8">
+        <span class="font-semibold opacity-70 w-16 shrink-0">Source:</span>
+        <div class="flex items-center gap-8 flex-wrap">
+          {#each sonarrInstances as inst, i}
+            <span class="flex items-center gap-1.5">
+              <span class="inline-block w-0 h-4 border-l-[3px] {sourceColor('sonarr', i, 'legend')}"></span>
+              {inst.label ?? 'Sonarr'}
+            </span>
+          {/each}
+          {#each radarrInstances as inst, i}
+            <span class="flex items-center gap-1.5">
+              <span class="inline-block w-0 h-4 border-l-[3px] {sourceColor('radarr', i, 'legend')}"></span>
+              {inst.label ?? 'Radarr'}
+            </span>
+          {/each}
+        </div>
+      </div>
+      <div class="flex items-center gap-8">
+        <span class="font-semibold opacity-70 w-16 shrink-0">Status:</span>
+        <div class="flex items-center gap-6 flex-wrap">
+          {#each STATUS_ORDER as status}
+            <span class="flex items-center gap-1.5">
+              <StatusIcon {status} extraClass="size-4" hideLabel />
+              {STATUS_DISPLAY[status].label}
+            </span>
+          {/each}
+        </div>
       </div>
     </div>
-    <div class="flex items-center gap-8">
-      <span class="font-semibold opacity-70 w-16 shrink-0">Status:</span>
-      <div class="flex items-center gap-6">
-        <span class="flex items-center gap-1.5">
-          <span class="inline-block w-0 h-4 border-l-[3px] border-l-success"></span>
-          Downloaded
-        </span>
-        <span class="flex items-center gap-1.5">
-          <span class="inline-block w-0 h-4 border-l-[3px] border-l-error"></span>
-          Missing
-        </span>
-        <span class="flex items-center gap-1.5">
-          <span class="inline-block w-0 h-4 border-l-[3px] border-l-info"></span>
-          Upcoming
-        </span>
-      </div>
-    </div>
-  </div>
-{/if}
+  {/if}
 </div>
 
 <script lang="ts">
-  import { createQuery } from '@tanstack/svelte-query';
+  import {
+    createQuery,
+    useQueryClient,
+    type QueryFunctionContext,
+  } from '@tanstack/svelte-query';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { ApiError, createCalendarRequester } from '../lib/calendarRequest.js';
   import {
     fetchCalendar,
     type CalendarEntry,
+    type CalendarResponse,
     type ServiceStatus,
   } from '../lib/api.js';
-  import { formatLocalDate } from '../lib/calendar.js';
+  import { resolveWeekStart } from '../lib/calendar.js';
+  import {
+    STATUS_DISPLAY,
+    STATUS_ORDER,
+    formatFetchedAt,
+    formatMonth,
+  } from '../lib/display.js';
   import { buildCalendarGrid, type CalendarCell } from '../lib/grid.js';
   import {
-    DEFAULT_SETTINGS,
-    normalizeSettings,
-    type ServiceFilter,
+    SETTINGS_KEY,
+    VIEW_VALUES,
+    normalizeSavedSettings,
     type Settings,
-    type StatusFilter,
   } from '../lib/settings.js';
   import { sourceColor } from '../lib/sourceColor.js';
+  import {
+    MONTH_MAX,
+    MONTH_MIN,
+    readMonthFromUrl,
+    writeMonthToUrl,
+  } from '../lib/urlState.js';
   import { useLocalStorage } from '../lib/useLocalStorage.svelte.js';
   import { useToday } from '../lib/useToday.svelte.js';
   import AgendaView from './AgendaView.svelte';
   import CalendarGrid from './CalendarGrid.svelte';
   import CalendarTopBar from './CalendarTopBar.svelte';
+  import StatusIcon from './StatusIcon.svelte';
+
+  const STALE_TIME = 60_000;
+  const ACTIVE_REFETCH_INTERVAL = 2_000;
+  const QUEUE_REFETCH_INTERVAL = 30_000;
+  const IDLE_REFETCH_INTERVAL = 5 * 60 * 1000;
 
   const todayState = useToday();
   let today = $derived(todayState.value);
-  // null follows today, so an open tab moves to the new month by itself.
-  let selectedMonth = $state<string | null>(null);
-  let currentMonth = $derived(selectedMonth ?? today.slice(0, 7));
 
-  let settings = useLocalStorage<Settings>('arrcal:settings', DEFAULT_SETTINGS, normalizeSettings);
+  const now = new Date();
+  const initialTodayMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const initialMonth = readMonthFromUrl(
+    typeof window === 'undefined' ? '' : window.location.search,
+  );
+  // null follows today, so an open tab moves to the new month by itself.
+  let selectedMonth = $state<string | null>(
+    initialMonth === initialTodayMonth ? null : initialMonth,
+  );
+  let currentMonth = $derived(selectedMonth ?? today.slice(0, 7));
 
   function shiftMonth(base: string, delta: number): string {
     const [year, month] = base.split('-').map(Number);
@@ -185,27 +217,106 @@
   let prevMonth = $derived(shiftMonth(currentMonth, -1));
   let nextMonth = $derived(shiftMonth(currentMonth, +1));
 
-  // Kept across months, so known instance errors stay visible while another month loads.
+  const smallScreen = new MediaQuery('max-width: 767px');
+
+  let storedSettings = useLocalStorage<Partial<Settings>>(
+    SETTINGS_KEY,
+    {},
+    normalizeSavedSettings,
+  );
+
+  let effectiveSettings = $derived<Settings>({
+    view: storedSettings.value.view ?? (smallScreen.current ? 'agenda' : 'month'),
+    service: storedSettings.value.service ?? 'all',
+    status: storedSettings.value.status ?? 'all',
+    weekStart: storedSettings.value.weekStart ?? 'auto',
+  });
+
+  let weekStart = $derived(resolveWeekStart(effectiveSettings.weekStart));
+
+  // Remember services from the last rendered query result so errors stay visible while another month loads.
   let lastServices = $state.raw<ServiceStatus[] | null>(null);
 
+  let pendingRefresh: string | null = null;
+  let pendingManualMonth: string | null = null;
+  let manualRefreshing = $state(false);
+  let cooldownEpoch = $state(0);
+  const requester = createCalendarRequester(fetchCalendar, () => {
+    cooldownEpoch += 1;
+  });
+
+  const queryClient = useQueryClient();
+
   const query = createQuery(() => ({
+    // Rebuild options when a 429 cooldown ends so polling re-arms.
+    meta: { cooldownEpoch },
     queryKey: ['calendar', currentMonth] as const,
-    queryFn: async ({ queryKey, signal }) => {
-      const response = await fetchCalendar(queryKey[1], signal);
-      lastServices = response.services;
-      return response;
+    queryFn: ({ queryKey, signal }: QueryFunctionContext<readonly ['calendar', string]>) => {
+      const month = queryKey[1];
+      const manual = pendingManualMonth === month;
+      if (manual) pendingManualMonth = null;
+      const refresh = pendingRefresh === month;
+      if (refresh) pendingRefresh = null;
+      if (!manual && !requester.canAutoRefetch()) {
+        const cached = queryClient.getQueryData<CalendarResponse>(['calendar', month]);
+        if (cached) return cached;
+      }
+      return requester.request(month, signal, { manual, refresh });
     },
-    refetchInterval: ({ state }) => {
-      const current = state.status === 'success' ? state.data?.services : undefined;
-      const refreshing = (current ?? []).some((inst) => inst.refreshing);
-      return refreshing ? 2_000 : 5 * 60 * 1000;
+    staleTime: STALE_TIME,
+    refetchInterval: (query) => {
+      if (!requester.canAutoRefetch()) return false;
+      const state = query.state;
+      if (state.status !== 'success' || !state.data || state.data.month !== currentMonth) {
+        return IDLE_REFETCH_INTERVAL;
+      }
+      const refreshing = state.data.services.some((inst) => inst.refreshing);
+      if (refreshing) return ACTIVE_REFETCH_INTERVAL;
+      const inQueue = state.data.entries.some((e) => e.status === 'queued' || e.status === 'downloading');
+      return inQueue ? QUEUE_REFETCH_INTERVAL : IDLE_REFETCH_INTERVAL;
     },
+    refetchOnWindowFocus: () => requester.canAutoRefetch(),
+    refetchOnReconnect: () => requester.canAutoRefetch(),
   }));
 
+  $effect(() => {
+    const data = query.data;
+    if (data) lastServices = data.services;
+  });
+
+  $effect(() => () => requester.dispose());
+
+  let refreshBusy = $derived(manualRefreshing || query.isLoading);
   let services = $derived(query.data?.services ?? lastServices);
   let serviceList = $derived<ServiceStatus[]>(services ?? []);
   let radarrInstances = $derived(serviceList.filter((instance) => instance.type === 'radarr'));
   let sonarrInstances = $derived(serviceList.filter((instance) => instance.type === 'sonarr'));
+
+  let oldestFetchedAt = $derived.by(() => {
+    const data = query.data;
+    if (!data || data.month !== currentMonth) return null;
+    let oldest: string | null = null;
+    let oldestTime = Infinity;
+    for (const inst of data.services) {
+      if (!inst.fetchedAt) continue;
+      const time = Date.parse(inst.fetchedAt);
+      if (Number.isNaN(time) || time >= oldestTime) continue;
+      oldestTime = time;
+      oldest = inst.fetchedAt;
+    }
+    return oldest;
+  });
+
+  let updatedAtLabel = $derived(oldestFetchedAt ? formatFetchedAt(oldestFetchedAt, today) : null);
+
+  let errorMessage = $derived.by(() => {
+    const error = query.error;
+    if (!error) return null;
+    if (error instanceof ApiError && error.status === 429) {
+      return 'Too many requests. Try again in a moment.';
+    }
+    return error instanceof Error ? error.message : 'Failed to load calendar';
+  });
 
   let errors = $derived<
     { id: string; label: string | null; error: string; fetchedAt: string | null }[]
@@ -220,31 +331,32 @@
       })),
   );
 
-  function formatFetchedAt(fetchedAt: string, todayValue: string): string {
-    const date = new Date(fetchedAt);
-    if (Number.isNaN(date.getTime())) return fetchedAt;
-
-    const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-    const localDate = formatLocalDate(date);
-    return localDate === todayValue ? time : `${localDate} ${time}`;
-  }
-
   let noServices = $derived(services !== null && services.length === 0);
 
   $effect(() => {
-    const service = settings.value.service;
+    const service = effectiveSettings.service;
     if (service === 'all' || services === null) return;
+    if (services.some((instance) => instance.id === service)) return;
 
-    if (!services.some((instance) => instance.id === service)) {
-      settings.value = { ...settings.value, service: 'all' };
+    if (storedSettings.value.service === service) {
+      const next = { ...storedSettings.value };
+      delete next.service;
+      storedSettings.value = next;
     }
   });
 
-  let monthName = $derived(
-    new Date(currentMonth + '-01T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
-  );
+  $effect(() => {
+    if (selectedMonth === null && readMonthFromUrl(window.location.search) !== null) {
+      writeMonthToUrl(null, 'replace');
+    }
+  });
 
-  function entryMatchesFilter(e: CalendarEntry, f: { service: ServiceFilter; status: StatusFilter }): boolean {
+  let monthName = $derived(formatMonth(currentMonth));
+
+  function entryMatchesFilter(
+    e: CalendarEntry,
+    f: { service: Settings['service']; status: Settings['status'] },
+  ): boolean {
     if (f.service !== 'all' && e.instanceId !== f.service) return false;
     if (f.status !== 'all' && e.status !== f.status) return false;
     return true;
@@ -252,21 +364,105 @@
 
   let entries = $derived(query.data?.entries ?? []);
   let visibleEntries = $derived<CalendarEntry[]>(
-    settings.value.service === 'all' && settings.value.status === 'all'
+    effectiveSettings.service === 'all' && effectiveSettings.status === 'all'
       ? entries
-      : entries.filter((e) => entryMatchesFilter(e, settings.value)),
+      : entries.filter((e) => entryMatchesFilter(e, effectiveSettings)),
   );
-  let cells = $derived<CalendarCell[]>(buildCalendarGrid(currentMonth, visibleEntries));
+  let cells = $derived<CalendarCell[]>(
+    buildCalendarGrid(currentMonth, visibleEntries, weekStart),
+  );
 
-  function handleMonthChange(month: string) {
-    selectedMonth = month === today.slice(0, 7) ? null : month;
+  function syncUrlState() {
+    const month = readMonthFromUrl(window.location.search);
+    if (month !== null && month === today.slice(0, 7)) {
+      selectedMonth = null;
+      writeMonthToUrl(null, 'replace');
+      return;
+    }
+    selectedMonth = month;
   }
 
-  function handleSettingsChange(s: Settings) {
-    settings.value = s;
+  function handleGlobalKeydown(event: KeyboardEvent) {
+    if (event.key !== 'v' && event.key !== 'V') return;
+    if (
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.repeat ||
+      event.defaultPrevented ||
+      event.isComposing
+    ) {
+      return;
+    }
+
+    const target = event.target;
+    if (target instanceof HTMLElement && target.isContentEditable) return;
+    if (
+      target instanceof HTMLInputElement &&
+      !['button', 'checkbox', 'radio', 'reset', 'submit', 'file', 'image', 'range', 'color'].includes(
+        target.type,
+      )
+    ) {
+      return;
+    }
+    if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+
+    const index = VIEW_VALUES.indexOf(effectiveSettings.view);
+    const nextView = VIEW_VALUES[(index + 1) % VIEW_VALUES.length];
+    handleSettingsChange({ view: nextView });
+    event.preventDefault();
+  }
+
+  function handleMonthChange(month: string) {
+    if (month < MONTH_MIN || month > MONTH_MAX) return;
+    const followingToday = month === today.slice(0, 7);
+    selectedMonth = followingToday ? null : month;
+    writeMonthToUrl(followingToday ? null : month, 'push');
+  }
+
+  function handleSettingsChange(patch: Partial<Settings>) {
+    if (Object.keys(patch).length === 0) return;
+    storedSettings.value = { ...storedSettings.value, ...patch };
+  }
+
+  async function refresh() {
+    if (refreshBusy) return;
+    manualRefreshing = true;
+    const month = currentMonth;
+    pendingRefresh = month;
+    pendingManualMonth = month;
+    try {
+      await query.refetch({ cancelRefetch: true });
+    } finally {
+      pendingRefresh = null;
+      if (pendingManualMonth === month) pendingManualMonth = null;
+      manualRefreshing = false;
+    }
   }
 
   function retry() {
-    void query.refetch();
+    const month = currentMonth;
+    pendingManualMonth = month;
+    void query.refetch().finally(() => {
+      if (pendingManualMonth === month) pendingManualMonth = null;
+    });
   }
+
+  // Preload adjacent months once the current month has data. TanStack skips
+  // queries whose cached data is still fresh, so navigation does not refetch.
+  $effect(() => {
+    const data = query.data;
+    if (!data || data.month !== currentMonth) return;
+    if (!requester.canAutoRefetch()) return;
+    const month = currentMonth;
+    for (const target of [shiftMonth(month, -1), shiftMonth(month, +1)]) {
+      if (target < MONTH_MIN || target > MONTH_MAX) continue;
+      void queryClient.prefetchQuery({
+        queryKey: ['calendar', target] as const,
+        queryFn: ({ signal }) => requester.request(target, signal, { manual: false, refresh: false }),
+        staleTime: STALE_TIME,
+        retry: false,
+      });
+    }
+  });
 </script>

@@ -10,6 +10,7 @@
 
 <script lang="ts">
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
+  import { shouldRetryApiError } from './lib/calendarRequest.js';
   import CalendarDashboard from './components/CalendarDashboard.svelte';
 
   const queryClient = new QueryClient({
@@ -17,7 +18,7 @@
       queries: {
         staleTime: 5 * 60 * 1000,
         gcTime: 10 * 60 * 1000,
-        retry: 1,
+        retry: shouldRetryApiError,
         refetchOnWindowFocus: true,
       },
     },

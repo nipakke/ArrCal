@@ -8,14 +8,19 @@ export interface CalendarCell {
 }
 
 /**
- * Build a 42-cell Sunday-start grid for the local calendar month and place
- * entries on their local day. Movies use their plain date; episodes use
- * `airDateUtc` converted to the browser's timezone. Out-of-grid entries drop.
+ * Build a 42-cell grid for the local calendar month, starting on `weekStart`
+ * (0 = Sunday … 6 = Saturday), and place entries on their local day. Movies
+ * use their plain date; episodes use `airDateUtc` converted to the browser's
+ * timezone. Out-of-grid entries drop.
  */
-export function buildCalendarGrid(month: string, entries: readonly CalendarEntry[]): CalendarCell[] {
+export function buildCalendarGrid(
+  month: string,
+  entries: readonly CalendarEntry[],
+  weekStart = 0,
+): CalendarCell[] {
   const [year, monthNumber] = month.split('-').map(Number);
   const firstOfMonth = new Date(Date.UTC(year, monthNumber - 1, 1));
-  const startOffset = firstOfMonth.getUTCDay();
+  const startOffset = (firstOfMonth.getUTCDay() - weekStart + 7) % 7;
 
   const cells: CalendarCell[] = [];
   const cellsByDate = new Map<string, CalendarCell>();

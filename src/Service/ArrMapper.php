@@ -6,7 +6,9 @@ namespace ArrCal\Service;
 
 use ArrCal\Domain\ArrInstance;
 use ArrCal\Domain\EpisodeEntry;
+use ArrCal\Domain\MediaStatus;
 use ArrCal\Domain\MovieEntry;
+use ArrCal\Domain\QueueRecord;
 
 interface ArrMapper
 {
@@ -17,7 +19,14 @@ interface ArrMapper
     public function toRecords(array $raw): array;
 
     /**
+     * @param  array<int, mixed>  $raw
+     * @return list<QueueRecord>
+     */
+    public function toQueueRecords(array $raw): array;
+
+    /**
      * @param  array<int, mixed>  $records
+     * @param  array<int, MediaStatus>  $queueStatuses
      * @return list<MovieEntry|EpisodeEntry>
      */
     public function toEntries(
@@ -25,5 +34,6 @@ interface ArrMapper
         ArrInstance $instance,
         \DateTimeImmutable $rangeStart,
         \DateTimeImmutable $rangeEnd,
+        array $queueStatuses = [],
     ): array;
 }

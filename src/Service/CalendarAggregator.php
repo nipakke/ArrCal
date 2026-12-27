@@ -6,7 +6,9 @@ namespace ArrCal\Service;
 
 use ArrCal\Domain\ArrInstance;
 use ArrCal\Domain\EpisodeEntry;
+use ArrCal\Domain\MediaStatus;
 use ArrCal\Domain\MovieEntry;
+use ArrCal\Domain\QueueRecord;
 use React\Promise\PromiseInterface;
 
 /**
@@ -21,6 +23,8 @@ use React\Promise\PromiseInterface;
  */
 final class CalendarAggregator
 {
+    private const float QUEUE_WAIT_SECONDS = 1.0;
+
     /**
      * @param  list<CalendarSource>  $sources
      */
@@ -93,19 +97,42 @@ final class CalendarAggregator
         }
 
         $mapper = $source->getMapper();
+        $calendar = $source->fetch($rangeStart, $fetchEnd, $refresh);
+        $queue = \React\Promise\Timer\timeout(
+            $source->fetchQueue($refresh),
+            self::QUEUE_WAIT_SECONDS,
+        )->catch(
+            static fn (\Throwable $error): array => [
+                'records' => $source->getLastKnownQueueRecords(),
+                'departed' => false,
+            ],
+        );
 
-        return $source->fetch($rangeStart, $fetchEnd, $refresh)->then(
-            function (array $result) use ($instance, $mapper, $rangeStart, $rangeEnd): array {
+        return \React\Promise\all([$calendar, $queue])->then(
+            function (array $results) use ($instance, $mapper, $source, $rangeStart, $rangeEnd, $fetchEnd): array {
+                /** @var array{0: array{records: array<int, mixed>, fetchedAt: int|null, error: string|null, refreshing: bool}, 1: array{records: list<QueueRecord>, departed: bool}} $results */
+                [$result, $queueResult] = $results;
                 $records = $result['records'];
+                $refreshing = $result['refreshing'];
+
+                if ($queueResult['departed'] && $source->refreshStaleCalendar($rangeStart, $fetchEnd)) {
+                    $refreshing = true;
+                }
 
                 return [
                     'instance' => $instance,
                     'entries' => $records === []
                         ? []
-                        : $mapper->toEntries($records, $instance, $rangeStart, $rangeEnd),
+                        : $mapper->toEntries(
+                            $records,
+                            $instance,
+                            $rangeStart,
+                            $rangeEnd,
+                            $this->queueStatuses($queueResult['records']),
+                        ),
                     'error' => $result['error'],
                     'fetchedAt' => $result['fetchedAt'],
-                    'refreshing' => $result['refreshing'],
+                    'refreshing' => $refreshing,
                 ];
             },
         )->catch(function (\Throwable $error) use ($instance): array {
@@ -120,6 +147,31 @@ final class CalendarAggregator
                 'refreshing' => false,
             ];
         });
+    }
+
+    /**
+     * @param  list<QueueRecord>  $records
+     * @return array<int, MediaStatus>
+     */
+    private function queueStatuses(array $records): array
+    {
+        $statuses = [];
+
+        foreach ($records as $record) {
+            $status = $record->mediaStatus();
+
+            if ($status === null) {
+                continue;
+            }
+
+            if (($statuses[$record->id] ?? null) === MediaStatus::Downloading) {
+                continue;
+            }
+
+            $statuses[$record->id] = $status;
+        }
+
+        return $statuses;
     }
 
     /**
