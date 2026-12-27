@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ArrCal\Kernel;
 
+use ArrCal\Domain\ArrInstance;
+use ArrCal\Domain\ArrInstanceType;
 use ArrCal\Handler\CalendarApiHandler;
 use ArrCal\Service\ApiCache;
 use ArrCal\Service\CalendarAggregator;
@@ -171,28 +173,27 @@ final class ServerKernel
 
         $instanceConfig = new InstanceConfig;
 
-        $radarrServices = [];
-        foreach ($instanceConfig->getRadarrInstances() as $cfg) {
-            $radarrServices[] = new RadarrService(
-                $browser,
-                $cfg['id'],
-                $cfg['url'],
-                $cfg['apiKey'] ?? '',
-                $cfg['label'] ?? null,
-                publicUrl: $cfg['publicUrl'],
-            );
-        }
+        $status = static fn (ArrInstance $instance): array => [
+            'id' => $instance->id,
+            'label' => $instance->label,
+            'enabled' => $instance->isEnabled(),
+            'url' => $instance->publicUrl,
+            'error' => $instance->error,
+        ];
 
+        $radarrServices = [];
         $sonarrServices = [];
-        foreach ($instanceConfig->getSonarrInstances() as $cfg) {
-            $sonarrServices[] = new SonarrService(
-                $browser,
-                $cfg['id'],
-                $cfg['url'],
-                $cfg['apiKey'] ?? '',
-                $cfg['label'] ?? null,
-                publicUrl: $cfg['publicUrl'],
-            );
+        $radarrStatuses = [];
+        $sonarrStatuses = [];
+
+        foreach ($instanceConfig->getInstances() as $instance) {
+            if ($instance->type === ArrInstanceType::Radarr) {
+                $radarrServices[] = new RadarrService($browser, $instance);
+                $radarrStatuses[] = $status($instance);
+            } else {
+                $sonarrServices[] = new SonarrService($browser, $instance);
+                $sonarrStatuses[] = $status($instance);
+            }
         }
 
         $cache = new ApiCache;
@@ -203,26 +204,8 @@ final class ServerKernel
         // ── App bootstrap config (injected into SPA HTML) ──────────
 
         $appConfig = \json_encode([
-            'radarr' => \array_map(
-                static fn (RadarrService $r): array => [
-                    'id' => $r->getId(),
-                    'label' => $r->getLabel(),
-                    'enabled' => $r->isEnabled(),
-                    'url' => $r->getPublicUrl(),
-                    'error' => $r->getError(),
-                ],
-                $radarrServices,
-            ),
-            'sonarr' => \array_map(
-                static fn (SonarrService $s): array => [
-                    'id' => $s->getId(),
-                    'label' => $s->getLabel(),
-                    'enabled' => $s->isEnabled(),
-                    'url' => $s->getPublicUrl(),
-                    'error' => $s->getError(),
-                ],
-                $sonarrServices,
-            ),
+            'radarr' => $radarrStatuses,
+            'sonarr' => $sonarrStatuses,
         ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         $configScript = '<script>window.__ARR_CONFIG__='.$appConfig.';</script>';

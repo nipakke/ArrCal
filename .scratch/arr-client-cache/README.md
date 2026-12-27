@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 ---
 
 # One ArrClient and a better cache
@@ -55,7 +55,7 @@ The cache rules in the `arrcal-backend` skill must be updated in the same change
 
 ## Steps
 
-- [ ] `ArrInstance` and `InstanceConfig` as the only validator; delete `fromEnv()`
+- [x] `ArrInstance` and `InstanceConfig` as the only validator; delete `fromEnv()`
 - [ ] `ArrClient` and the two mappers replace both services
 - [ ] `CalendarSource`: trimmed records, shared in-flight requests, eviction
 - [ ] Stale data while refreshing, short failure cache, `fetchedAt`, manual refresh

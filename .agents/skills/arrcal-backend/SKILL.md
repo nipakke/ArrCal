@@ -15,9 +15,9 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 
 ## Instances
 
-- Build services from `InstanceConfig`, the only parser of numbered instance variables. Never use the services' `fromEnv()` factories; nothing calls them.
+- `InstanceConfig` is the only parser of numbered instance variables and the only validator. It returns `ArrInstance` values; services take the `Browser` and an `ArrInstance`.
 - One failing instance must not fail the whole calendar. Turn its rejection into empty data plus an error that ends up in `services[*].error` (see `CalendarAggregator`).
-- Call upstream APIs with the internal URL. Anything sent to the browser uses the public URL, which falls back to the internal one.
+- Call upstream APIs with the internal URL. Anything sent to the browser uses the public URL, which `InstanceConfig` resolves by falling back to the internal one.
 
 ## Upstream calls and cache
 
