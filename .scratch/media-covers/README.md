@@ -5,7 +5,7 @@ blocked-by: [flat-calendar-api]
 
 # Covers
 
-Show posters from Radarr and Sonarr next to the titles. Build after `arr-client-cache` and `flat-calendar-api`, which decide the stored fields and the entry shape. Details are still open to revision.
+Show posters from Radarr and Sonarr next to the titles. Build after `flat-calendar-api`, which decides the entry shape. Details are still open to revision.
 
 *Source:* the calendar data we already fetch lists poster images for movies and series, so no extra calendar request is needed.
 

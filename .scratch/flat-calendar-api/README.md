@@ -1,6 +1,5 @@
 ---
 status: idea
-blocked-by: [arr-client-cache]
 ---
 
 # Flat calendar API

@@ -9,7 +9,7 @@ blocked-by: [flat-calendar-api]
 |---|---|---|
 | 1 | Keep month, view and filters in the URL | Refresh, Back and sharing work. `localStorage` only supplies defaults. |
 | 2 | `lib/display.ts` for status, colours, times and episode tags | Both views carry copies of this logic, and the styles already differ. |
-| 3 | Refresh button with "updated at" | Needs the cache bypass and `fetchedAt` from `arr-client-cache`. |
+| 3 | Refresh button with "updated at" | The API already has `refresh=1` and `fetchedAt`. |
 | 4 | Preload the previous and next month | Month changes feel instant. |
 | 5 | Show status as text or an icon | It is only a border colour now, and `error` looks the same as `missing`. |
 | 6 | Monday/Sunday week start and local date formats | `en-US` is hard-coded in four places. Needs `flat-calendar-api`. |
