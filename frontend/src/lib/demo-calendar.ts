@@ -97,7 +97,7 @@ function formatDate(y: number, m: number, d: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// Calendar cell grid builder — mirrors blankCells() in CalendarDashboard
+// Calendar cell grid builder
 // ---------------------------------------------------------------------------
 
 /**

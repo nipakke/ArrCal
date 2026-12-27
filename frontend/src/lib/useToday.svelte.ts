@@ -8,7 +8,8 @@ export function useToday(): { readonly value: string } {
 
     function schedule() {
       clearTimeout(timer);
-      timer = setTimeout(tick, msUntilLocalMidnight(new Date()));
+      // Timers pause while the machine sleeps, so a long one would fire late.
+      timer = setTimeout(tick, Math.min(msUntilLocalMidnight(), 60_000));
     }
 
     function tick() {

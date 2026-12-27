@@ -1,16 +1,16 @@
 <script lang="ts">
   import type { CalendarCell, CalendarEntry, InstanceStatus, MediaStatus } from '../lib/api.js';
-  import { addLocalDays, localDateToday } from '../lib/calendar.js';
+  import { addLocalDays } from '../lib/calendar.js';
   import { sourceColor, sourceIndex } from '../lib/sourceColor.js';
 
   let {
     cells = [] as CalendarCell[],
-    today = localDateToday(),
+    today,
     radarrInstances = [] as InstanceStatus[],
     sonarrInstances = [] as InstanceStatus[],
   }: {
     cells?: CalendarCell[];
-    today?: string;
+    today: string;
     radarrInstances?: InstanceStatus[];
     sonarrInstances?: InstanceStatus[];
   } = $props();

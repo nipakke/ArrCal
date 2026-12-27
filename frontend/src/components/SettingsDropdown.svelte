@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { InstanceStatus } from '../lib/api.js';
-  import type { ServiceFilter, Settings, StatusFilter, ViewMode } from '../lib/settings.js';
+  import { DEFAULT_SETTINGS, type ServiceFilter, type Settings, type StatusFilter, type ViewMode } from '../lib/settings.js';
 
   let container: HTMLDetailsElement;
 
   let {
-    settings = { view: 'month', service: 'all', status: 'all' } as Settings,
+    settings = DEFAULT_SETTINGS,
     radarrInstances = [] as InstanceStatus[],
     sonarrInstances = [] as InstanceStatus[],
     onchange,

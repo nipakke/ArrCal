@@ -77,7 +77,7 @@ Only `/api/*` requests are rate limited. Setting `RATE_LIMIT=0` disables rate li
 - `cloudflare`: trust `CF-Connecting-IP` only when the connection comes from a Cloudflare address.
 - `traefik`: trust forwarding headers only when the connection comes from a local/private address.
 
-Set `TRUST_PROXY=0` when there is no proxy. With the default `auto`, a LAN client connecting directly can fake the forwarding header and choose its own rate-limit bucket.
+Set `TRUST_PROXY=0` when there is no proxy. With the default `auto`, a LAN client connecting directly can fake the forwarding header and choose its own rate-limit bucket. The same is possible with `auto` and `traefik` behind a proxy that appends to an incoming `X-Forwarded-For` instead of replacing it, because private addresses count as proxies. If ArrCal has exactly one proxy in front of it, `TRUST_PROXY=1` avoids this.
 
 ### Public vs Private URLs
 

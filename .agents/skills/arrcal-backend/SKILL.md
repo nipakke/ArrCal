@@ -40,4 +40,4 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 1. Add the case and label in `Domain/MediaStatus.php`, and produce it in the `CalendarEntry` constructors.
 2. Add it to `MediaStatus` in `frontend/src/lib/api.ts` and to the labels in `demo-calendar.ts`.
 3. Map its colour in both `EntryBadge.svelte` and `AgendaView.svelte`.
-4. Add it to the status filter in `SettingsDropdown.svelte`.
+4. Add it to `STATUS_VALUES` in `frontend/src/lib/settings.ts` and to the status filter in `SettingsDropdown.svelte`.

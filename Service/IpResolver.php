@@ -134,7 +134,7 @@ final class IpResolver
     {
         $remote = $this->remoteAddr($request);
 
-        if (! $this->isPrivateIp($remote) && ! $this->isCloudflareIp($remote)) {
+        if (! $this->isKnownProxy($remote)) {
             return $remote;
         }
 
@@ -196,7 +196,7 @@ final class IpResolver
 
             $rightmost ??= $ip;
 
-            if ($this->isPrivateIp($ip) || $this->isCloudflareIp($ip)) {
+            if ($this->isKnownProxy($ip)) {
                 continue;
             }
 
@@ -288,6 +288,11 @@ final class IpResolver
     }
 
     // ── IP range checks ────────────────────────────────────────────
+
+    private function isKnownProxy(string $ip): bool
+    {
+        return $this->isPrivateIp($ip) || $this->isCloudflareIp($ip);
+    }
 
     /**
      * Check whether an IP address falls within private / loopback ranges.

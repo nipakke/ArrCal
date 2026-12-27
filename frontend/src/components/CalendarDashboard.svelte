@@ -86,7 +86,7 @@
       </p>
     </div>
   {:else}
-    <!-- Calendar / Agenda -->
+    <!-- Calendar / Agenda (the agenda would claim "no entries" before data arrives) -->
     {#if settings.value.view === 'month'}
       <CalendarGrid
         cells={filteredCells}
@@ -95,7 +95,7 @@
         {radarrInstances}
         {sonarrInstances}
       />
-    {:else}
+    {:else if query.data}
       <AgendaView
         cells={filteredCells}
         {today}
@@ -146,7 +146,13 @@
 
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { fetchCalendar, type CalendarCell, type CalendarEntry, type InstanceStatus } from '../lib/api.js';
+  import {
+    fetchCalendar,
+    type CalendarCell,
+    type CalendarEntry,
+    type CalendarResponse,
+    type InstanceStatus,
+  } from '../lib/api.js';
   import { buildEmptyCalendarCells } from '../lib/calendar.js';
   import { getConfig, type ArrConfig } from '../lib/config.js';
   import {
@@ -165,7 +171,9 @@
 
   const todayState = useToday();
   let today = $derived(todayState.value);
-  let currentMonth = $state(todayState.value.slice(0, 7));
+  // null follows today, so an open tab moves to the new month by itself.
+  let selectedMonth = $state<string | null>(null);
+  let currentMonth = $derived(selectedMonth ?? today.slice(0, 7));
 
   let config: ArrConfig = $state({ radarr: [], sonarr: [] });
   let configStatus = $state<'loading' | 'loaded' | 'error'>('loading');
@@ -196,18 +204,21 @@
 
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+  // Kept across months, so known instance errors stay visible while another month loads.
+  let services = $state.raw<CalendarResponse['services'] | null>(null);
+
   const query = createQuery(() => ({
     queryKey: ['calendar', currentMonth, tz] as const,
-    queryFn: ({ queryKey, signal }) => fetchCalendar(queryKey[1], queryKey[2], signal),
+    queryFn: async ({ queryKey, signal }) => {
+      const response = await fetchCalendar(queryKey[1], queryKey[2], signal);
+      services = response.services;
+      return response;
+    },
     refetchInterval: 5 * 60 * 1000,
   }));
 
-  let radarrInstances = $derived<InstanceStatus[]>(
-    query.data?.services?.radarr ?? config.radarr
-  );
-  let sonarrInstances = $derived<InstanceStatus[]>(
-    query.data?.services?.sonarr ?? config.sonarr
-  );
+  let radarrInstances = $derived<InstanceStatus[]>(services?.radarr ?? config.radarr);
+  let sonarrInstances = $derived<InstanceStatus[]>(services?.sonarr ?? config.sonarr);
 
   let errors = $derived<{ id: string; label: string | null; error: string }[]>(
     [...radarrInstances, ...sonarrInstances]
@@ -216,23 +227,15 @@
   );
 
   let noServices = $derived(
-    query.isSuccess &&
-      (query.data?.services?.radarr?.length ?? 0) === 0 &&
-      (query.data?.services?.sonarr?.length ?? 0) === 0
+    services !== null && services.radarr.length === 0 && services.sonarr.length === 0
   );
 
   $effect(() => {
     const service = settings.value.service;
     if (service === 'all') return;
 
-    let instances: InstanceStatus[] | null = null;
-    if (query.isSuccess && query.data) {
-      instances = [...query.data.services.radarr, ...query.data.services.sonarr];
-    } else if (configStatus === 'loaded') {
-      instances = [...config.radarr, ...config.sonarr];
-    }
-    if (instances === null) return;
-    if (!instances.some((instance) => instance.id === service)) {
+    if (services === null && configStatus !== 'loaded') return;
+    if (![...radarrInstances, ...sonarrInstances].some((instance) => instance.id === service)) {
       settings.value = { ...settings.value, service: 'all' };
     }
   });
@@ -260,7 +263,7 @@
   );
 
   function handleMonthChange(month: string) {
-    currentMonth = month;
+    selectedMonth = month === today.slice(0, 7) ? null : month;
   }
 
   function handleSettingsChange(s: Settings) {

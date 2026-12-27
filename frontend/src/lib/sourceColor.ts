@@ -26,8 +26,7 @@ const COLORS: Record<Source, Record<Variant, readonly string[]>> = {
 
 export function sourceColor(source: Source, index: number, variant: Variant): string {
   const colors = COLORS[source][variant];
-  const position = Number.isFinite(index) ? Math.trunc(index) : 0;
-  return colors[((position % colors.length) + colors.length) % colors.length];
+  return colors[index % colors.length];
 }
 
 export function sourceIndex(
