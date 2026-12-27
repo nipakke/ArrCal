@@ -57,7 +57,7 @@ Add Radarr and Sonarr as sibling services or point to existing instances.
 | `SONARR_URL` | — | Sonarr instance URL for API calls (e.g. `http://sonarr:8989`) |
 | `SONARR_PUBLIC_URL` | `SONARR_URL` | Public URL for clickable links; use when internal != external URL |
 | `SONARR_API_KEY` | — | Sonarr API key |
-| `CACHE_TTL` | `300` | Server-side cache TTL in seconds; `0` disables caching |
+| `CACHE_TTL` | `300` | Fresh cache TTL in seconds; older data is served while refreshing for at least 24 hours; `0` disables caching |
 | `RATE_LIMIT` | `120` | Max API requests per IP per window; `0` disables rate limiting |
 | `RATE_LIMIT_WINDOW` | `60` | Rate-limit window in seconds; `0` is treated as `1` |
 | `APP_ENV` | `production` | `local` for dev mode |
@@ -147,11 +147,14 @@ Open **http://localhost:5173** — Vite proxies `/api/*` to PHP.
 ```
 GET /api/calendar?month=2026-06
 GET /api/calendar?month=2026-06&tz=America%2FNew_York
+GET /api/calendar?month=2026-06&refresh=1
 ```
 
 The optional `month` query parameter is a `YYYY-MM` string, year 2020–2099 and month 01–12. Missing or empty means the current month. Any other value returns HTTP 400 with a JSON error body (`{"error": "..."}`), including the same CORS and content-type headers as other responses.
 
 The optional `tz` query parameter is a URL-encoded IANA timezone name. It decides which calendar day an episode airs on and what the current month is when `month` is omitted; missing or invalid values fall back to `UTC`. Movie status does not depend on `tz` or today's date: a movie with a file is `downloaded`, a deleted movie is `error`, one Radarr reports as available is `missing`, and any other is `upcoming`. A movie can produce up to three entries, one per release type (`In Cinemas`, `Digital`, `Physical`).
+
+Set `refresh=1` to bypass fresh, stale and failure caches and wait for upstream data; it still joins an upstream request already in flight. Any value other than exactly `1` is ignored. When data older than `CACHE_TTL` is available (up to `max(24 hours, CACHE_TTL)` old), ArrCal returns it immediately and refreshes in the background. If a refresh fails, old data is returned together with the instance `error` and kept until a fetch succeeds; retries wait about 15 seconds. Without usable old data, the error is cached for about 15 seconds before upstream is tried again.
 
 Returns a 42-cell monthly calendar grid with entries from all configured Radarr and Sonarr instances, merged and sorted by date. Response shape:
 
@@ -179,11 +182,13 @@ Returns a 42-cell monthly calendar grid with entries from all configured Radarr 
     }
   ],
   "services": {
-    "radarr": [{ "id": "radarr-1", "label": null, "enabled": true, "url": "http://localhost:7878", "error": null }],
-    "sonarr": [{ "id": "sonarr-1", "label": null, "enabled": true, "url": "http://localhost:8989", "error": null }]
+    "radarr": [{ "id": "radarr-1", "label": null, "enabled": true, "url": "http://localhost:7878", "error": null, "fetchedAt": "2026-06-07T12:00:00Z", "refreshing": false }],
+    "sonarr": [{ "id": "sonarr-1", "label": null, "enabled": true, "url": "http://localhost:8989", "error": null, "fetchedAt": "2026-06-07T12:00:00Z", "refreshing": false }]
   }
 }
 ```
+
+Each `services` entry has `fetchedAt`, the ISO 8601 UTC time its cached data was fetched (or `null` when no data is available), and `refreshing`, which is `true` while stale data is being refreshed in the background. `GET /api/config` is unchanged and does not include these fields.
 
 Each entry has a semantic `status` field (`downloaded`, `missing`, `upcoming`, `error`) — **no CSS classes**. The frontend maps status to daisyUI badge styles.
 

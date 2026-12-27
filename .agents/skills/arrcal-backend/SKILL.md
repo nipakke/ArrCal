@@ -8,26 +8,33 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 ## Ownership
 
 - `Handler/` parses the request and builds the response.
-- `Service/CalendarAggregator.php` owns fetching across instances, caching, merging and the calendar grid.
-- `Service/RadarrService.php` and `Service/SonarrService.php` own upstream HTTP and turn its errors into `RuntimeException`.
-- `Domain/` named constructors (`CalendarEntry::fromRadarrResponse()`, `fromSonarrResponse()`) map raw upstream records.
+- `Service/CalendarAggregator.php` combines the calendar sources, merges entries and builds the calendar grid.
+- `Service/CalendarSource.php` owns per-instance caching, shared in-flight and background fetches, and cache keys.
+- `Service/CacheStore.php` is the shared TTL/LRU store for trimmed records and their `fetchedAt` timestamps.
+- `Service/ArrClient.php` owns upstream HTTP and turns its errors into `RuntimeException`.
+- `Service/RadarrMapper.php` and `Service/SonarrMapper.php` turn raw upstream JSON into trimmed records and then `CalendarEntry` values, chosen by instance type when `ServerKernel` wires sources.
+- `Domain/` holds `CalendarEntry`, `ArrInstance`, media enums and the trimmed `MovieRecord`/`EpisodeRecord` values.
 - `Kernel/ServerKernel.php` owns wiring, routes and middleware.
 
 ## Instances
 
-- Build services from `InstanceConfig`, the only parser of numbered instance variables. Never use the services' `fromEnv()` factories; nothing calls them.
-- One failing instance must not fail the whole calendar. Turn its rejection into empty data plus an error that ends up in `services[*].error` (see `CalendarAggregator`).
-- Call upstream APIs with the internal URL. Anything sent to the browser uses the public URL, which falls back to the internal one.
+- `InstanceConfig` is the only parser of numbered instance variables and the only validator. Everything else takes the `ArrInstance` values it returns.
+- One failing instance must not fail the whole calendar. Turn its rejection or mapping error into empty data (or retained old data) plus an error that ends up in `services[*].error` (see `CalendarAggregator`).
+- Call upstream APIs with the internal URL. Anything sent to the browser uses the public URL, which `InstanceConfig` resolves by falling back to the internal one. Service status `url` is the public URL only, null when the URL is invalid.
 
 ## Upstream calls and cache
 
-- Make upstream calls through the injected ReactPHP `Browser` and return promises. Never block the event loop with `sleep`, curl or synchronous HTTP. Reading local static files with `file_get_contents` is the one accepted exception.
-- Go through `CalendarAggregator::fetchWithCache()`, which keys by `service:instanceId:start:end`. Give a new upstream endpoint its own service name.
-- Failures are not cached. Never store one under the normal `CACHE_TTL`.
+- Make upstream calls through the ReactPHP `Browser` injected into `ArrClient` and return promises. Never block the event loop with `sleep`, curl or synchronous HTTP. Reading local static files with `file_get_contents` is the one accepted exception.
+- Get calendar data only through `CalendarSource::fetch()`: it shares identical requests, serves stale data while refreshing and holds back retries after a failure. The README describes the resulting behaviour.
+- ReactPHP cancels a request's promise when its client disconnects. Never hand out a shared upstream promise directly: shield it, as `CalendarSource` does, or one client leaving fails the others.
+- Cache trimmed records, never raw upstream JSON or anything that depends on the current time or timezone, such as a status.
+- A failed fetch never replaces old data or changes its `fetchedAt`. Keep failures out of `CacheStore`, so they cannot evict data.
+- `CACHE_TTL=0` turns off every cache, the one for failures included. Sharing of running requests stays on.
 
 ## API contract
 
 - The API sends a semantic `status`, never CSS classes.
+- `/api/calendar` service statuses include `fetchedAt` (ISO 8601 UTC, null without data) and `refreshing` (true while stale/error data is served during a background refresh). Compute status per request from cached records. `/api/config` keeps its old shape without these fields.
 - `frontend/src/lib/api.ts` mirrors the PHP response by hand and nothing checks the match. When the shape changes, update it, `frontend/src/lib/demo-calendar.ts` and the README example in the same change.
 
 ## Add a route
@@ -37,7 +44,7 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 
 ## Add a media status
 
-1. Add the case and label in `Domain/MediaStatus.php`, and produce it in the `CalendarEntry` constructors.
+1. Add the case and label in `Domain/MediaStatus.php`, and produce it in `RadarrMapper` or `SonarrMapper`.
 2. Add it to `MediaStatus` in `frontend/src/lib/api.ts` and to the labels in `demo-calendar.ts`.
 3. Map its colour in both `EntryBadge.svelte` and `AgendaView.svelte`.
 4. Add it to `STATUS_VALUES` in `frontend/src/lib/settings.ts` and to the status filter in `SettingsDropdown.svelte`.

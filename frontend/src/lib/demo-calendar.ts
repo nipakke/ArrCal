@@ -236,11 +236,13 @@ export function generateDemoCalendar(month: string): CalendarResponse {
     }
   }
 
+  const fetchedAt = `${month}-01T00:00:00Z`;
+
   return {
     calendarCells: cells,
     services: {
-      radarr: instances.radarr,
-      sonarr: instances.sonarr,
+      radarr: instances.radarr.map((instance) => ({ ...instance, fetchedAt, refreshing: false })),
+      sonarr: instances.sonarr.map((instance) => ({ ...instance, fetchedAt, refreshing: false })),
     },
   };
 }

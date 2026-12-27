@@ -31,7 +31,7 @@ Evidence labels: **Reproduced** means the code was run and showed it, **Source**
 
 ## Tooling and cleanup
 
-- Raise PHPStan from level 5 to 8 after `arr-client-cache`, when the untyped arrays are gone. Set `phpVersion` to match PHP 8.6.
+- Raise PHPStan from level 5 to 8. Set `phpVersion` to match PHP 8.6.
 - Move the PHP code into `src/`. The autoloader currently maps `ArrCal\` to the whole repo root.
 - Delete the `Makefile` and let CI call `composer lint`. Its `clean` target removes a `cache/` directory nothing uses.
 - Delete the empty `scripts/` directory and the unused `dev:js` script.
@@ -55,4 +55,4 @@ The repo has no tests by choice, and I would not add a full suite. The one place
 - [ ] CI: `svelte-check`, Docker build, demo deployment, pinned actions
 - [ ] Security: CORS, static path check, cache headers
 - [ ] Cleanup: `src/`, `Makefile`, `scripts/`, `.env.example`
-- [ ] PHPStan level 8, after `arr-client-cache`
+- [ ] PHPStan level 8

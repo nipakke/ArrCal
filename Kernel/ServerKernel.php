@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace ArrCal\Kernel;
 
+use ArrCal\Domain\ArrInstance;
+use ArrCal\Domain\ArrInstanceType;
 use ArrCal\Handler\CalendarApiHandler;
-use ArrCal\Service\ApiCache;
+use ArrCal\Service\ArrClient;
+use ArrCal\Service\CacheStore;
 use ArrCal\Service\CalendarAggregator;
+use ArrCal\Service\CalendarSource;
 use ArrCal\Service\InstanceConfig;
 use ArrCal\Service\IpResolver;
-use ArrCal\Service\RadarrService;
+use ArrCal\Service\RadarrMapper;
 use ArrCal\Service\RateLimiter;
-use ArrCal\Service\SonarrService;
+use ArrCal\Service\SonarrMapper;
 use FastRoute;
 use FastRoute\RouteCollector;
 use Psr\Http\Message\ServerRequestInterface;
@@ -169,61 +173,45 @@ final class ServerKernel
 
         $browser = (new Browser($loop))->withTimeout(10.0);
 
-        $instanceConfig = new InstanceConfig;
+        $instances = (new InstanceConfig)->getInstances();
 
-        $radarrServices = [];
-        foreach ($instanceConfig->getRadarrInstances() as $cfg) {
-            $radarrServices[] = new RadarrService(
-                $browser,
-                $cfg['id'],
-                $cfg['url'],
-                $cfg['apiKey'] ?? '',
-                $cfg['label'] ?? null,
-                publicUrl: $cfg['publicUrl'],
-            );
+        $status = static fn (ArrInstance $instance): array => [
+            'id' => $instance->id,
+            'label' => $instance->label,
+            'enabled' => $instance->isEnabled(),
+            'url' => $instance->publicUrl,
+            'error' => $instance->error,
+        ];
+
+        $statuses = [
+            'radarr' => [],
+            'sonarr' => [],
+        ];
+
+        $client = new ArrClient($browser);
+        $cache = new CacheStore;
+        $radarrMapper = new RadarrMapper;
+        $sonarrMapper = new SonarrMapper;
+        $sources = [];
+
+        foreach ($instances as $instance) {
+            $statuses[$instance->type->value][] = $status($instance);
+
+            $mapper = match ($instance->type) {
+                ArrInstanceType::Radarr => $radarrMapper,
+                ArrInstanceType::Sonarr => $sonarrMapper,
+            };
+
+            $sources[] = new CalendarSource($instance, $client, $mapper, $cache);
         }
 
-        $sonarrServices = [];
-        foreach ($instanceConfig->getSonarrInstances() as $cfg) {
-            $sonarrServices[] = new SonarrService(
-                $browser,
-                $cfg['id'],
-                $cfg['url'],
-                $cfg['apiKey'] ?? '',
-                $cfg['label'] ?? null,
-                publicUrl: $cfg['publicUrl'],
-            );
-        }
-
-        $cache = new ApiCache;
-        $aggregator = new CalendarAggregator($radarrServices, $sonarrServices, $cache);
+        $aggregator = new CalendarAggregator($sources);
 
         $calendarApiHandler = new CalendarApiHandler($aggregator);
 
         // ── App bootstrap config (injected into SPA HTML) ──────────
 
-        $appConfig = \json_encode([
-            'radarr' => \array_map(
-                static fn (RadarrService $r): array => [
-                    'id' => $r->getId(),
-                    'label' => $r->getLabel(),
-                    'enabled' => $r->isEnabled(),
-                    'url' => $r->getPublicUrl(),
-                    'error' => $r->getError(),
-                ],
-                $radarrServices,
-            ),
-            'sonarr' => \array_map(
-                static fn (SonarrService $s): array => [
-                    'id' => $s->getId(),
-                    'label' => $s->getLabel(),
-                    'enabled' => $s->isEnabled(),
-                    'url' => $s->getPublicUrl(),
-                    'error' => $s->getError(),
-                ],
-                $sonarrServices,
-            ),
-        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $appConfig = \json_encode($statuses, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         $configScript = '<script>window.__ARR_CONFIG__='.$appConfig.';</script>';
 
