@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace ArrCal\Kernel;
 
+use ArrCal\Domain\ArrInstance;
 use ArrCal\Domain\ArrInstanceType;
 use ArrCal\Handler\CalendarApiHandler;
+use ArrCal\Handler\CoverApiHandler;
 use ArrCal\Service\ArrClient;
 use ArrCal\Service\CacheStore;
 use ArrCal\Service\CalendarAggregator;
@@ -28,7 +30,7 @@ use React\Socket\SocketServer;
  * Application kernel — DI container, route registration, and HTTP server bootstrap.
  *
  * Wires the *arr services (Radarr + Sonarr) with in-memory caching and a
- * unified calendar aggregator. Serves the SPA at / and JSON API at /api/calendar.
+ * unified calendar aggregator. Serves the SPA at / and the calendar and cover API.
  *
  * Infrastructure layers (rate limiting, IP resolution, static file serving)
  * are applied as middleware to every request.
@@ -38,6 +40,8 @@ final class ServerKernel
     private readonly IpResolver $ipResolver;
 
     private readonly RateLimiter $rateLimiter;
+
+    private readonly RateLimiter $coverRateLimiter;
 
     private readonly string $publicDir;
 
@@ -67,7 +71,16 @@ final class ServerKernel
         $this->loadEnvironment();
         $this->publicDir = __DIR__.'/../../public';
         $this->ipResolver = new IpResolver;
-        $this->rateLimiter = new RateLimiter;
+
+        $apiLimit = RateLimiter::limitFromEnv();
+        $window = RateLimiter::windowFromEnv();
+        $this->rateLimiter = new RateLimiter($apiLimit, $window);
+
+        $coverLimit = $apiLimit > 0
+            ? RateLimiter::limitFromEnv('COVER_RATE_LIMIT', \max(600, $apiLimit * 5))
+            : 0;
+        $this->coverRateLimiter = new RateLimiter($coverLimit, $window);
+
         $this->isDev = ($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?: '') === 'local';
     }
 
@@ -207,11 +220,20 @@ final class ServerKernel
 
         $calendarApiHandler = new CalendarApiHandler($aggregator);
 
+        /** @var array<string, ArrInstance> $instancesById */
+        $instancesById = [];
+        foreach ($instances as $instance) {
+            $instancesById[$instance->id] = $instance;
+        }
+
+        $coverApiHandler = new CoverApiHandler($client, $instancesById);
+
         // ── Routes ──────────────────────────────────────────────────
 
         $dispatcher = FastRoute\simpleDispatcher(
-            function (RouteCollector $r) use ($calendarApiHandler): void {
+            function (RouteCollector $r) use ($calendarApiHandler, $coverApiHandler): void {
                 $r->addRoute('GET', '/api/calendar', $calendarApiHandler);
+                $r->addRoute('GET', '/api/covers/{instanceId}/{mediaId}', $coverApiHandler);
                 $r->addRoute('GET', '/healthz', static fn (): Response => new Response(
                     200,
                     ['Content-Type' => 'text/plain', 'Cache-Control' => 'no-store'],
@@ -226,16 +248,21 @@ final class ServerKernel
             $path = $request->getUri()->getPath();
 
             // ── Rate limiting ───────────────────────────────────────
-            if (str_starts_with($path, '/api/') && $this->rateLimiter->isEnabled()) {
-                $clientIp = $this->ipResolver->resolve($request);
+            if (str_starts_with($path, '/api/')) {
+                $limiter = str_starts_with($path, '/api/covers/') ? $this->coverRateLimiter : $this->rateLimiter;
 
-                if (! $this->rateLimiter->isAllowed($clientIp)) {
-                    $retryAfter = $this->rateLimiter->getRetryAfterSeconds($clientIp);
+                if ($limiter->isEnabled()) {
+                    $clientIp = $this->ipResolver->resolve($request);
 
-                    return new Response(429, [
-                        'Content-Type' => 'application/json',
-                        'Retry-After' => (string) $retryAfter,
-                    ], \json_encode(['error' => 'Too many requests'], JSON_THROW_ON_ERROR));
+                    if (! $limiter->isAllowed($clientIp)) {
+                        $retryAfter = $limiter->getRetryAfterSeconds($clientIp);
+
+                        return new Response(429, [
+                            'Content-Type' => 'application/json',
+                            'Cache-Control' => 'no-store',
+                            'Retry-After' => (string) $retryAfter,
+                        ], \json_encode(['error' => 'Too many requests'], JSON_THROW_ON_ERROR));
+                    }
                 }
             }
 
@@ -246,7 +273,7 @@ final class ServerKernel
             );
 
             if ($routeInfo[0] === FastRoute\Dispatcher::FOUND) {
-                return $routeInfo[1]($request);
+                return $routeInfo[1]($request, $routeInfo[2]);
             }
 
             // ── SPA root ────────────────────────────────────────────
@@ -273,7 +300,7 @@ final class ServerKernel
                 }
             }
 
-            return new Response(404, ['Content-Type' => 'text/plain'], '404 - Not Found');
+            return new Response(404, ['Content-Type' => 'text/plain', 'Cache-Control' => 'no-store'], '404 - Not Found');
         });
 
         // ── Listen ──────────────────────────────────────────────────

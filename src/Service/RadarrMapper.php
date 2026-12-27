@@ -39,6 +39,7 @@ final class RadarrMapper implements ArrMapper
             }
 
             $titleSlug = $movie['titleSlug'] ?? null;
+            $poster = CoverUrl::posterInfo($movie['images'] ?? null);
 
             $records[] = new MovieRecord(
                 id: $id,
@@ -51,6 +52,8 @@ final class RadarrMapper implements ArrMapper
                 inCinemas: $inCinemas,
                 digitalRelease: $digitalRelease,
                 physicalRelease: $physicalRelease,
+                hasPoster: $poster['hasPoster'],
+                posterVersion: $poster['version'],
             );
         }
 
@@ -150,12 +153,16 @@ final class RadarrMapper implements ArrMapper
 
         $slug = $record->titleSlug ?? (string) $record->id;
         $url = $instance->publicUrl !== null ? "{$instance->publicUrl}/movie/{$slug}" : null;
+        $coverUrl = $record->hasPoster
+            ? CoverUrl::forEntry($instance->id, $record->id, $record->posterVersion)
+            : null;
 
         return new MovieEntry(
             id: "{$instance->id}:{$record->id}:{$releaseType}",
             instanceId: $instance->id,
             status: $mediaStatus,
             url: $url,
+            coverUrl: $coverUrl,
             title: $record->title,
             date: $date,
             releaseType: $releaseType,

@@ -15,5 +15,8 @@ final readonly class EpisodeRecord
         public ?string $seriesSlug,
         public ?int $seasonNumber,
         public ?int $episodeNumber,
+        public ?int $seriesId,
+        public bool $hasPoster,
+        public ?string $posterVersion,
     ) {}
 }

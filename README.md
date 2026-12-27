@@ -58,8 +58,9 @@ Add Radarr and Sonarr as sibling services or point to existing instances.
 | `SONARR_PUBLIC_URL` | `SONARR_URL` | Public URL for entry links; use when internal != external URL |
 | `SONARR_API_KEY` | — | Sonarr API key |
 | `CACHE_TTL` | `300` | Fresh calendar cache TTL in seconds; older data is served while refreshing for at least 24 hours. Queue data stays fresh for at most 30 seconds. `0` disables caching |
-| `RATE_LIMIT` | `120` | Max API requests per IP per window; `0` disables rate limiting |
-| `RATE_LIMIT_WINDOW` | `60` | Rate-limit window in seconds; `0` is treated as `1` |
+| `RATE_LIMIT` | `120` | Max API requests per IP per window; `0` disables rate limiting, covers included |
+| `COVER_RATE_LIMIT` | `max(600, 5 × RATE_LIMIT)` | Max cover requests per IP per window; `0` disables only covers |
+| `RATE_LIMIT_WINDOW` | `60` | Rate-limit window in seconds for both API and covers; `0` is treated as `1` |
 | `APP_ENV` | `production` | `local` for dev mode |
 | `PORT` | `80` | HTTP server port (`8080` for local dev) |
 | `TRUST_PROXY` | `auto` | Proxy trust mode: `0`, `1`, `auto`, `cloudflare`, `traefik` |
@@ -67,7 +68,7 @@ Add Radarr and Sonarr as sibling services or point to existing instances.
 
 ### Rate limiting and proxy trust
 
-Only `/api/*` requests are rate limited. Setting `RATE_LIMIT=0` disables rate limiting.
+`/api/*` requests are rate limited per IP. Cover requests under `/api/covers/` use their own per-IP bucket (`COVER_RATE_LIMIT` per `RATE_LIMIT_WINDOW` seconds) so loading covers does not use up the calendar limit; `COVER_RATE_LIMIT` defaults to the larger of 600 and 5 × `RATE_LIMIT`. Setting `RATE_LIMIT=0` disables both limits; setting `COVER_RATE_LIMIT=0` disables only covers.
 
 `TRUST_PROXY` modes:
 
@@ -147,6 +148,7 @@ Open **http://localhost:5173** — Vite proxies `/api/*` to PHP.
 ```
 GET /api/calendar?month=2026-06
 GET /api/calendar?month=2026-06&refresh=1
+GET /api/covers/radarr-1/42
 GET /healthz
 ```
 
@@ -162,6 +164,12 @@ Queue statuses are matched by movie or episode id and normally at most about 30 
 
 Set `refresh=1` to bypass fresh, stale and failure caches and wait for upstream data; it still joins an upstream request already in flight. Any value other than exactly `1` is ignored. When data older than `CACHE_TTL` is available (up to `max(24 hours, CACHE_TTL)` old), ArrCal returns it immediately and refreshes in the background. If a refresh fails, old data is returned together with the instance `error` and kept until a fetch succeeds; retries wait about 15 seconds. Without usable old data, the error is cached for about 15 seconds before upstream is tried again. `CACHE_TTL=0` disables caching.
 
+`GET /api/covers/{instanceId}/{mediaId}` streams a poster from a configured, enabled instance. `instanceId` is an instance id such as `radarr-1` or `sonarr-1`; `mediaId` is a Radarr movie id or a Sonarr series id (episodes use the series poster). Any other instance or id returns `404`. ArrCal asks the *arr API itself for its 250 px-high `poster-250.jpg`; if that size is missing, both Radarr and Sonarr fall back to the full poster. The upstream path is built by the server and the API key is only sent there; redirects are not followed. Only raster image content types (`image/jpeg`, `image/png`, `image/gif`, `image/webp`), `Content-Type`, `Content-Length` and ArrCal's own headers are passed on. The body is streamed without buffering it whole, and the upstream request is closed when the client disconnects. Transfers are bounded to 5 MiB and 15 seconds of body streaming (on top of the 10 second upstream request timeout). Missing posters return `404`; upstream failures, redirects, oversized bodies and non-image responses return `502`. Errors carry `Cache-Control: no-store`.
+
+A cover response with a non-empty `v` query parameter is sent with `Cache-Control: public, max-age=31536000, immutable`; without one it is cached for 300 seconds.
+
+Each entry has a `coverUrl` field: `null` when the item has no poster, otherwise a relative URL such as `/api/covers/radarr-1/42?v=...`. The version is derived from the poster URL in the upstream calendar data, so it changes when that URL changes. Episodes point to their series poster and use the series id.
+
 Response shape:
 
 ```json
@@ -174,6 +182,7 @@ Response shape:
       "instanceId": "radarr-1",
       "status": "upcoming",
       "url": "https://radarr.example/movie/example",
+      "coverUrl": "/api/covers/radarr-1/42?v=7a310f7a3ef48e2832b9",
       "title": "Example",
       "date": "2026-06-12",
       "releaseType": "digital",
@@ -185,6 +194,7 @@ Response shape:
       "instanceId": "sonarr-1",
       "status": "downloaded",
       "url": null,
+      "coverUrl": "/api/covers/sonarr-1/57?v=0123456789abcdef0123",
       "title": "Pilot",
       "seriesTitle": "Example Show",
       "season": 1,

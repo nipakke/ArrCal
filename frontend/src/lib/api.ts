@@ -11,6 +11,7 @@ interface EntryBase {
   instanceId: string;
   status: MediaStatus;
   url: string | null;
+  coverUrl: string | null;
   title: string;
 }
 

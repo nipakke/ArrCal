@@ -20,5 +20,7 @@ final readonly class MovieRecord
         public ?string $inCinemas,
         public ?string $digitalRelease,
         public ?string $physicalRelease,
+        public bool $hasPoster,
+        public ?string $posterVersion,
     ) {}
 }
