@@ -13,7 +13,7 @@
   },
   "autoload": {
     "psr-4": {
-      "ArrCal\\": ""
+      "ArrCal\\": "src/"
     }
   },
   "config": {
@@ -22,17 +22,17 @@
     "sort-packages": true,
     "allow-plugins": {}
   },
-    "require-dev": {
-        "laravel/pint": "^1.29",
-        "php-parallel-lint/php-parallel-lint": "^1.4",
-        "phpstan/phpstan": "^2.2"
-    },
-    "scripts": {
-        "format": "pint",
-        "lint": [
-            "pint --test",
-            "parallel-lint Domain/ Kernel/ Handler/ Service/ bin/server",
-            "phpstan analyse --configuration=phpstan.neon --memory-limit=1G"
-        ]
-    }
+  "require-dev": {
+    "laravel/pint": "^1.29",
+    "php-parallel-lint/php-parallel-lint": "^1.4",
+    "phpstan/phpstan": "^2.2"
+  },
+  "scripts": {
+    "format": "pint",
+    "lint": [
+      "pint --test",
+      "parallel-lint src/ bin/server",
+      "phpstan analyse --configuration=phpstan.neon --memory-limit=1G"
+    ]
+  }
 }

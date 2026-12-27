@@ -1,9 +1,6 @@
-# =========================================================================
-# ArrCal — Radarr + Sonarr unified calendar dashboard
-# =========================================================================
-# STAGE 1: FRONTEND BUILD (Node.js + pnpm)
-# =========================================================================
-FROM node:26-alpine AS frontend-build
+# Build stages run on the host platform; their output is the same for every architecture.
+# Stage 1: build the Svelte SPA
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend-build
 RUN npm install -g pnpm@12
 WORKDIR /app
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
@@ -13,17 +10,21 @@ COPY frontend/ frontend/
 RUN pnpm --filter arrcal-frontend build
 RUN mkdir -p /app/public && cp -r frontend/dist/* /app/public/
 
-# =========================================================================
-# STAGE 2: PRODUCTION RUNTIME (PHP 8.6 CLI Alpine)
-# =========================================================================
+# Stage 2: production Composer dependencies
+FROM --platform=$BUILDPLATFORM php:8.6-cli-alpine AS vendor
+RUN apk add --no-cache unzip
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-autoloader --no-interaction --no-progress --prefer-dist
+COPY src/ src/
+RUN composer dump-autoload --optimize --no-dev
+
+# Stage 3: runtime
 FROM php:8.6-cli-alpine
 
-# OPcache is built-in to PHP CLI images — enabled via docker/php.ini
+RUN apk add --no-cache tini
 
-# Copy built frontend SPA from Stage 1
-COPY --from=frontend-build /app/public /app/public
-
-# Runtime configuration
 ARG APP_VERSION=dev
 ENV APP_ENV=production \
     PORT=80 \
@@ -32,17 +33,14 @@ ENV APP_ENV=production \
     APP_VERSION=$APP_VERSION
 
 WORKDIR /app
-COPY . /app
-
-# Production PHP config: OPcache + JIT optimizations
-COPY docker/php.ini /usr/local/etc/php/conf.d/99-performance.ini
-
-# Install Composer
-COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
-
-# Production dependencies (no dev tools)
-RUN composer install --no-dev --optimize-autoloader
+COPY --from=vendor /app/vendor vendor/
+COPY --from=vendor /app/src src/
+COPY bin/ bin/
+COPY --from=frontend-build /app/public public/
 
 EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/healthz" || exit 1
 
+ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["php", "bin/server"]

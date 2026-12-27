@@ -1,20 +1,20 @@
 ---
 name: arrcal-backend
-description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, Service/, Domain/) or the /api response shape, e.g. adding a route, upstream call, instance setting, media status or cache entry. Covers layer ownership, instance failures, URLs, caching, async I/O and the API contract.
+description: Use when changing the PHP backend (bin/server, src/Kernel/, src/Handler/, src/Service/, src/Domain/) or the /api response shape, e.g. adding a route, upstream call, instance setting, media status or cache entry. Covers layer ownership, instance failures, URLs, caching, async I/O and the API contract.
 ---
 
 # ArrCal backend
 
 ## Ownership
 
-- `Handler/` parses the request and builds the response.
-- `Service/CalendarAggregator.php` combines the calendar sources, merges and sorts entries, and returns the flat entry list with service statuses; the browser builds the grid.
-- `Service/CalendarSource.php` owns per-instance caching, shared in-flight and background fetches, and cache keys.
-- `Service/CacheStore.php` is the shared TTL/LRU store for trimmed records and their `fetchedAt` timestamps.
-- `Service/ArrClient.php` owns upstream HTTP and turns its errors into `RuntimeException`.
-- `Service/RadarrMapper.php` and `Service/SonarrMapper.php` turn raw upstream JSON into trimmed records and then `MovieEntry`/`EpisodeEntry` values, chosen by instance type when `ServerKernel` wires sources.
-- `Domain/` holds `MovieEntry`, `EpisodeEntry`, `ArrInstance`, `MediaStatus` and the trimmed `MovieRecord`/`EpisodeRecord` values.
-- `Kernel/ServerKernel.php` owns wiring, routes and middleware.
+- `src/Handler/` parses the request and builds the response.
+- `src/Service/CalendarAggregator.php` combines the calendar sources, merges and sorts entries, and returns the flat entry list with service statuses; the browser builds the grid.
+- `src/Service/CalendarSource.php` owns per-instance caching, shared in-flight and background fetches, and cache keys.
+- `src/Service/CacheStore.php` is the shared TTL/LRU store for trimmed records and their `fetchedAt` timestamps.
+- `src/Service/ArrClient.php` owns upstream HTTP and turns its errors into `RuntimeException`.
+- `src/Service/RadarrMapper.php` and `src/Service/SonarrMapper.php` turn raw upstream JSON into trimmed records and then `MovieEntry`/`EpisodeEntry` values, chosen by instance type when `ServerKernel` wires sources.
+- `src/Domain/` holds `MovieEntry`, `EpisodeEntry`, `ArrInstance`, `MediaStatus` and the trimmed `MovieRecord`/`EpisodeRecord` values.
+- `src/Kernel/ServerKernel.php` owns wiring, routes and middleware.
 
 ## Instances
 
@@ -36,16 +36,16 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 - The API sends a semantic `status`, never CSS classes.
 - `/api/calendar` returns `month`, a flat `entries` list sorted by date/air time, and a flat `services` list covering every configured instance in configured order (disabled ones included). Entries cover 7 days before the 1st through 43 days after it in UTC.
 - Service statuses include `fetchedAt` (ISO 8601 UTC, null without data) and `refreshing` (true while stale/error data is served during a background refresh). Compute status per request from cached records.
+- `GET /healthz` returns a plain `200` without contacting upstream services and is not rate limited.
 - `frontend/src/lib/api.ts` mirrors the PHP response by hand and nothing checks the match. When the shape changes, update it, `frontend/src/lib/demo-calendar.ts` and the README example in the same change.
 
 ## Add a route
 
-1. Register it in `ServerKernel`. Routes under `/api/` get rate limiting; other paths do not.
-2. Set `Access-Control-Allow-Origin` on every response it returns, errors included. No middleware adds it.
+1. Register it in `ServerKernel`. Routes under `/api/` get rate limiting; other paths do not. Do not send `Access-Control-Allow-Origin`: the Vite proxy makes it unnecessary in development, and same-origin serving needs none.
 
 ## Add a media status
 
-1. Add the case in `Domain/MediaStatus.php`, and produce it in `RadarrMapper` or `SonarrMapper`.
+1. Add the case in `src/Domain/MediaStatus.php`, and produce it in `RadarrMapper` or `SonarrMapper`.
 2. Add it to `MediaStatus` in `frontend/src/lib/api.ts` and include it in the demo data in `demo-calendar.ts`.
 3. Map its colour in both `EntryBadge.svelte` and `AgendaView.svelte`.
 4. Add it to `STATUS_VALUES` in `frontend/src/lib/settings.ts` and to the status filter in `SettingsDropdown.svelte`.

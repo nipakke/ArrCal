@@ -147,9 +147,12 @@ Open **http://localhost:5173** — Vite proxies `/api/*` to PHP.
 ```
 GET /api/calendar?month=2026-06
 GET /api/calendar?month=2026-06&refresh=1
+GET /healthz
 ```
 
-The optional `month` query parameter is a `YYYY-MM` string, year 2020–2099 and month 01–12. Missing or empty means the current UTC month. Any other value returns HTTP 400 with a JSON error body (`{"error": "..."}`), including the same CORS and content-type headers as other responses.
+`GET /healthz` returns `200` with a plain `ok` body without contacting Radarr or Sonarr, and is not rate limited. The container `HEALTHCHECK` uses it.
+
+The optional `month` query parameter is a `YYYY-MM` string, year 2020–2099 and month 01–12. Missing or empty means the current UTC month. Any other value returns HTTP 400 with a JSON error body (`{"error": "..."}`), with the same `Content-Type` header as other responses.
 
 Returns a flat list of entries from all configured Radarr and Sonarr instances, sorted by date/air time, plus a service status for each configured instance. Entries cover 7 days before the 1st through 43 days after it, in UTC; the browser drops anything outside its grid and builds the grid itself. A movie's `date` is a plain calendar day. An episode carries `airDateUtc`, which the browser converts to its own timezone.
 

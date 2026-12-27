@@ -1,9 +1,6 @@
 {
   "watch": [
-    "Kernel",
-    "Handler",
-    "Service",
-    "Domain",
+    "src",
     ".env"
   ],
   "ext": "php,env",

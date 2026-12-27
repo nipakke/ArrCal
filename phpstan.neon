@@ -1,9 +1,6 @@
 parameters:
-    level: 5
+    level: 8
     paths:
-        - Domain/
-        - Handler/
-        - Kernel/
-        - Service/
+        - src/
         - bin/server
-    phpVersion: 80500
+    phpVersion: 80600

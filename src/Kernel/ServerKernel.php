@@ -65,7 +65,7 @@ final class ServerKernel
     public function __construct()
     {
         $this->loadEnvironment();
-        $this->publicDir = __DIR__.'/../public';
+        $this->publicDir = __DIR__.'/../../public';
         $this->ipResolver = new IpResolver;
         $this->rateLimiter = new RateLimiter;
         $this->isDev = ($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?: '') === 'local';
@@ -80,7 +80,7 @@ final class ServerKernel
      */
     private function loadEnvironment(): void
     {
-        $envFile = __DIR__.'/../.env';
+        $envFile = __DIR__.'/../../.env';
 
         if (! file_exists($envFile)) {
             return;
@@ -136,7 +136,7 @@ final class ServerKernel
 
         $realPublic = realpath($this->publicDir);
 
-        if ($realPublic === false || ! str_starts_with($realFile, $realPublic)) {
+        if ($realPublic === false || ! str_starts_with($realFile, $realPublic.DIRECTORY_SEPARATOR)) {
             return null;
         }
 
@@ -155,13 +155,27 @@ final class ServerKernel
         $headers = [
             'Content-Type' => $mime,
             'Content-Length' => (string) \strlen($content),
+            'Cache-Control' => $this->cacheControl($requestPath, $mime),
         ];
 
-        if (! $this->isDev) {
-            $headers['Cache-Control'] = 'public, max-age=604800, immutable';
+        return new Response(200, $headers, $content);
+    }
+
+    private function cacheControl(string $requestPath, string $mime): string
+    {
+        if ($this->isDev) {
+            return 'no-store';
         }
 
-        return new Response(200, $headers, $content);
+        if ($mime === 'text/html') {
+            return 'no-cache';
+        }
+
+        if (\preg_match('#^/assets/.+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$#', $requestPath) === 1) {
+            return 'public, max-age=31536000, immutable';
+        }
+
+        return 'public, max-age=3600';
     }
 
     public function run(): void
@@ -198,6 +212,11 @@ final class ServerKernel
         $dispatcher = FastRoute\simpleDispatcher(
             function (RouteCollector $r) use ($calendarApiHandler): void {
                 $r->addRoute('GET', '/api/calendar', $calendarApiHandler);
+                $r->addRoute('GET', '/healthz', static fn (): Response => new Response(
+                    200,
+                    ['Content-Type' => 'text/plain', 'Cache-Control' => 'no-store'],
+                    "ok\n",
+                ));
             },
         );
 
@@ -215,7 +234,6 @@ final class ServerKernel
 
                     return new Response(429, [
                         'Content-Type' => 'application/json',
-                        'Access-Control-Allow-Origin' => '*',
                         'Retry-After' => (string) $retryAfter,
                     ], \json_encode(['error' => 'Too many requests'], JSON_THROW_ON_ERROR));
                 }
@@ -233,17 +251,17 @@ final class ServerKernel
 
             // ── SPA root ────────────────────────────────────────────
             if ($request->getMethod() === 'GET' && $path === '/') {
-                $spaFile = $this->publicDir.'/index.html';
+                $spaResponse = $this->serveStatic('/index.html');
 
-                if (file_exists($spaFile)) {
-                    $content = \file_get_contents($spaFile);
-
-                    if ($content !== false) {
-                        return new Response(200, ['Content-Type' => 'text/html'], $content);
-                    }
+                if ($spaResponse !== null) {
+                    return $spaResponse;
                 }
 
-                return new Response(200, ['Content-Type' => 'text/plain'], 'ArrCal — build the SPA with: pnpm build:frontend');
+                return new Response(
+                    200,
+                    ['Content-Type' => 'text/plain', 'Cache-Control' => 'no-cache'],
+                    'ArrCal — build the SPA with: pnpm build:frontend',
+                );
             }
 
             // ── Static file fallback ────────────────────────────────
