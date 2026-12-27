@@ -45,12 +45,10 @@
       {const cell = $derived(item.cell)}
       {const isToday = $derived(cell.date === today)}
       <section class="py-4 first:pt-0 last:pb-0 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : ''}">
-        <!-- Date header -->
         <h3 class="text-sm font-semibold uppercase tracking-wider mb-3 px-1 {isToday ? 'text-primary' : 'opacity-60'}">
           {formatDayHeading(cell.date, today)}
         </h3>
 
-        <!-- Entries for this day -->
         <div class="space-y-1.5">
           {#each cell.entries as entry (entry.id)}
             {#if entry.url}

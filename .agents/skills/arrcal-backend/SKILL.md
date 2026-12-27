@@ -11,9 +11,9 @@ description: Use when changing the PHP backend (bin/server, src/Kernel/, src/Han
 - `src/Service/CalendarAggregator.php` combines the calendar sources, merges and sorts entries, and returns the flat entry list with service statuses; the browser builds the grid.
 - `src/Service/CalendarSource.php` owns per-instance caching, shared in-flight and background fetches, and cache keys.
 - `src/Service/CacheStore.php` is the shared TTL/LRU store for trimmed records and their `fetchedAt` timestamps.
-- `src/Service/ArrClient.php` owns upstream HTTP and turns its errors into `RuntimeException`; `fetchCover()` streams the 250 px poster without following redirects.
+- `src/Service/ArrClient.php` owns upstream HTTP and turns its errors into `RuntimeException`.
 - `src/Service/RadarrMapper.php` and `src/Service/SonarrMapper.php` turn raw upstream JSON into trimmed records and then `MovieEntry`/`EpisodeEntry` values, chosen by instance type when `ServerKernel` wires sources.
-- `src/Domain/` holds `MovieEntry`, `EpisodeEntry`, `ArrInstance`, `MediaStatus` and the trimmed `MovieRecord`/`EpisodeRecord` values.
+- `src/Domain/` holds plain values and enums without I/O: trimmed records, response entries, instances and statuses.
 - `src/Kernel/ServerKernel.php` owns wiring, routes and middleware.
 
 ## Instances
@@ -26,7 +26,8 @@ description: Use when changing the PHP backend (bin/server, src/Kernel/, src/Han
 
 - Make upstream calls through the ReactPHP `Browser` injected into `ArrClient` and return promises. Never block the event loop with `sleep`, curl or synchronous HTTP. Reading local static files with `file_get_contents` is the one accepted exception.
 - Get calendar data only through `CalendarSource::fetch()`: it shares identical requests, serves stale data while refreshing and holds back retries after a failure. The README describes the resulting behaviour.
-- Get queue data through `CalendarSource::fetchQueue()`: it caches trimmed `QueueRecord`s per instance for 30 seconds under its own key (reusing old records for at most 5 minutes), shares in-flight requests, logs and backs off failures, and refreshes stale calendar ranges when an item leaves the queue. `CalendarAggregator` waits at most about 1 second for it, falls back to last known records, never adds `services[*].error` or sets `refreshing` for queue failures, and applies `QueueRecord` statuses in both mappers; `CACHE_TTL=0` disables the queue cache and departure refreshes.
+- Get queue data only through `CalendarSource::fetchQueue()`. The queue is optional: a slow or failing queue must not delay the calendar noticeably, add `services[*].error` or set `refreshing`.
+- When an item leaves the queue, cached calendar data still predates its import. Keep its queue status until that range is refetched, or a finished download shows as `missing`.
 - ReactPHP cancels a request's promise when its client disconnects. Never hand out a shared upstream promise directly: shield it, as `CalendarSource` does, or one client leaving fails the others.
 - Cache trimmed records, never raw upstream JSON or anything that depends on the current time or timezone, such as a status. Poster versions belong in the trimmed records.
 - A failed fetch never replaces old data or changes its `fetchedAt`. Keep failures out of `CacheStore`, so they cannot evict data.

@@ -1,19 +1,4 @@
-/**
- * Reactive localStorage binding — Svelte 5 runes edition.
- *
- * Mirrors VueUse's useLocalStorage: a single `{ value }` object whose
- * `.value` property is backed by `$state` (so it's reactive in `.svelte`
- * components) and automatically persisted to localStorage on every change.
- *
- * ```svelte
- * <script lang="ts">
- *   let theme = useLocalStorage('arrcal:theme', 'dracula');
- *   // theme.value is reactive — use it directly in templates
- * </script>
- *
- * <div data-theme={theme.value}>…</div>
- * ```
- */
+/** Only assigning `.value` persists; changing a nested property does not. */
 export function useLocalStorage<T>(
   key: string,
   defaultValue: T,

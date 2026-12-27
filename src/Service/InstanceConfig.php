@@ -8,15 +8,9 @@ use ArrCal\Domain\ArrInstance;
 use ArrCal\Domain\ArrInstanceType;
 
 /**
- * Parses environment variables into validated ArrInstance values.
- *
- * Instance 1 uses legacy vars ({PREFIX}_URL, {PREFIX}_API_KEY, {PREFIX}_LABEL).
- * Numbered instances start at 2 and stop at the first gap. Each instance may
- * set {PREFIX}_PUBLIC_URL or {PREFIX}_{N}_PUBLIC_URL; otherwise the public URL
- * falls back to the internal URL.
- *
- * Invalid configurations become instances with an error and disabled state.
- * The env reader is injectable; the default reads getenv() then $_ENV.
+ * Instance 1 has no number in its variables ({PREFIX}_URL). Numbered instances
+ * start at 2 and stop at the first gap. An invalid configuration becomes a
+ * disabled instance with an error, so the UI can show it.
  */
 final readonly class InstanceConfig
 {

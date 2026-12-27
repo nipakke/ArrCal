@@ -11,16 +11,6 @@ use ArrCal\Domain\MovieEntry;
 use ArrCal\Domain\QueueRecord;
 use React\Promise\PromiseInterface;
 
-/**
- * Core orchestrator that unifies Radarr and Sonarr calendar data.
- *
- * Takes one CalendarSource per instance to support multi-instance setups
- * (e.g. HD + 4K Radarr, Main + Anime Sonarr). Entries are tagged with
- * instanceId so the browser can filter and group them.
- *
- * Gracefully degrades: if one instance fails, entries from the others are
- * still returned. If all fail, an empty result is provided.
- */
 final class CalendarAggregator
 {
     private const float QUEUE_WAIT_SECONDS = 1.0;
@@ -128,7 +118,10 @@ final class CalendarAggregator
                             $instance,
                             $rangeStart,
                             $rangeEnd,
-                            $this->queueStatuses($queueResult['records']),
+                            $this->queueStatuses([
+                                ...$queueResult['records'],
+                                ...$source->getDepartedQueueRecords($rangeStart, $fetchEnd),
+                            ]),
                         ),
                     'error' => $result['error'],
                     'fetchedAt' => $result['fetchedAt'],
