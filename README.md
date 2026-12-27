@@ -120,7 +120,8 @@ Radarr on `:7878`, Sonarr on `:8989`. Configure API keys in `.env` (see `.env.ex
 |---------|-------------|
 | `pnpm build:frontend` | Build SPA, copy to `public/` |
 | `pnpm --filter arrcal-frontend build` | Just the frontend |
-| `vendor/bin/pest` | PHP tests |
+| `composer lint` | PHP style, syntax and static analysis |
+| `pnpm --filter arrcal-frontend check` | Frontend type check |
 
 ---
 
@@ -134,15 +135,35 @@ Returns a 42-cell monthly calendar grid with entries from all configured Radarr 
 
 ```json
 {
-  "calendar": [{ "date": "2026-06-07", "day": 7, "isCurrentMonth": true, "entries": [...] }],
-  "currentMonth": "2026-06",
-  "prevMonth": "2026-05",
-  "nextMonth": "2026-07",
-  "monthName": "June 2026"
+  "calendarCells": [
+    {
+      "date": "2026-06-07",
+      "day": 7,
+      "entries": [
+        {
+          "date": "2026-06-07",
+          "title": "Best Laid Plans",
+          "type": "episode",
+          "status": "missing",
+          "statusLabel": "Missing",
+          "serviceSource": "sonarr",
+          "monitored": true,
+          "url": "http://localhost:8989/series/the-white-lotus",
+          "metadata": { "seriesTitle": "The White Lotus", "seasonNumber": 3, "episodeNumber": 2, "airDateUtc": "2026-06-07T01:00:00Z" },
+          "instanceId": "sonarr-1",
+          "instanceLabel": null
+        }
+      ]
+    }
+  ],
+  "services": {
+    "radarr": [{ "id": "radarr-1", "label": null, "enabled": true, "url": "http://localhost:7878", "error": null }],
+    "sonarr": [{ "id": "sonarr-1", "label": null, "enabled": true, "url": "http://localhost:8989", "error": null }]
+  }
 }
 ```
 
-Each entry has a semantic `status` field (`downloaded`, `missing`, `upcoming`, `unmonitored`, `error`) — **no CSS classes**. The frontend maps status to daisyUI badge styles.
+Each entry has a semantic `status` field (`downloaded`, `missing`, `upcoming`, `unmonitored`, `error`, `queued`) — **no CSS classes**. The frontend maps status to daisyUI badge styles.
 
 ---
 

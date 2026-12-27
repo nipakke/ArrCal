@@ -1,17 +1,31 @@
 {
-  "version": 1,
   "skills": {
     "daisyui": {
-      "source": "saadeghi/daisyui",
-      "sourceType": "github",
+      "computedHash": "10044e2ad0fd0924a665aee29167270ecf8f65a2c21ad9eaf4dcb06bc9a426d7",
       "skillPath": "skills/daisyui/SKILL.md",
-      "computedHash": "a98221a5c8f50bfb0dbaf4d0e52982598981bc5e472806814e118ee7df2a9712"
+      "source": "saadeghi/daisyui",
+      "sourceType": "github"
     },
     "svelte-code-writer": {
-      "source": "sveltejs/ai-tools",
-      "sourceType": "github",
+      "computedHash": "9daf3d63a35997d149e2127c12db860e07791f2adfa937919238e4a76350f36a",
       "skillPath": "plugins/claude/svelte/skills/svelte-code-writer/SKILL.md",
-      "computedHash": "c0e2cce9855f8e312cbb0a05aef164b4659c672d7723e4e598ffa6bc94890542"
+      "source": "sveltejs/ai-tools",
+      "sourceType": "github"
+    },
+    "svelte-core-bestpractices": {
+      "commit": "0b1b4fca5d3000b15ca0c05ae6528b419f3f108b",
+      "computedHash": "32070b91f54f92dba3f6e1739d82bf944c14e7a4a75cfe609a59bf1117c34338",
+      "skillPath": "tools/skills/svelte-core-bestpractices/SKILL.md",
+      "source": "sveltejs/ai-tools",
+      "sourceType": "github"
+    },
+    "vite": {
+      "commit": "33347c73b1227a4e15ee653fc4d617ac2e820b86",
+      "computedHash": "db9eea82d8bf6ce0f60a4a1d94a626c718df7d97160b5f1d5b150647e0c401b3",
+      "skillPath": "skills/vite/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

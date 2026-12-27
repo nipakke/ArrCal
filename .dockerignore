@@ -22,7 +22,7 @@ docker-compose.dev.yml
 # Dead placeholder directories
 scripts/
 
-# OpenCode agent config
+# Agent config
 skills-lock.json
 
 # Lockfiles not used in production runtime (pnpm-lock stays — needed for build stage)
@@ -47,7 +47,6 @@ release.md
 
 # Development
 .tmp/
-.opencode/
 .agents/
 
 # Git
