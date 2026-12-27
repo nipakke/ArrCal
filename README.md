@@ -103,7 +103,7 @@ SONARR_2_PUBLIC_URL=https://sonarr-anime.example.com
 
 ```bash
 mise trust && mise bootstrap   # first-time setup, including dependencies
-pnpm dev                       # PHP server + Vite HMR in the dekit UI
+pnpm dev                       # PHP, Vite HMR and the Radarr/Sonarr containers in the dekit UI
 dekit down                     # stop; tasks keep running after you close the UI
 ```
 
@@ -111,11 +111,7 @@ Open **http://localhost:5173** — Vite proxies `/api/*` to PHP.
 
 ### Radarr + Sonarr (dev dependencies)
 
-```bash
-dekit start arr/radarr arr/sonarr   # also: arr/radarr-4k, arr/sonarr-anime
-```
-
-Radarr on `:7878`, Sonarr on `:8989`. Configure API keys in `.env` (see `.env.example`).
+`pnpm dev` starts them with Docker: Radarr on `:7878` and `:7879` (4K), Sonarr on `:8989` and `:8990` (anime). Configure API keys in `.env` (see `.env.example`).
 
 ### Other commands
 
