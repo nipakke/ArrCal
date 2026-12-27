@@ -57,6 +57,6 @@ The cache rules in the `arrcal-backend` skill must be updated in the same change
 
 - [x] `ArrInstance` and `InstanceConfig` as the only validator; delete `fromEnv()`
 - [x] `ArrClient` and the two mappers replace both services
-- [ ] `CalendarSource`: trimmed records, shared in-flight requests, eviction
+- [x] `CalendarSource`: trimmed records, shared in-flight requests, eviction
 - [ ] Stale data while refreshing, short failure cache, `fetchedAt`, manual refresh
 - [ ] Update the `arrcal-backend` skill

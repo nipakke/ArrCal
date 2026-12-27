@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace ArrCal\Service;
 
 use ArrCal\Domain\ArrInstance;
-use ArrCal\Domain\ArrInstanceType;
 use ArrCal\Domain\CalendarEntry;
 use React\Promise\PromiseInterface;
 
@@ -23,14 +22,10 @@ use React\Promise\PromiseInterface;
 final class CalendarAggregator
 {
     /**
-     * @param  list<ArrInstance>  $instances
+     * @param  list<CalendarSource>  $sources
      */
     public function __construct(
-        private readonly array $instances,
-        private readonly ArrClient $client,
-        private readonly RadarrMapper $radarrMapper,
-        private readonly SonarrMapper $sonarrMapper,
-        private readonly ApiCache $cache,
+        private readonly array $sources,
     ) {}
 
     /**
@@ -56,9 +51,9 @@ final class CalendarAggregator
 
         $promises = [];
 
-        foreach ($this->instances as $instance) {
-            $promises[] = $this->buildInstancePromise(
-                $instance,
+        foreach ($this->sources as $source) {
+            $promises[] = $this->buildSourcePromise(
+                $source,
                 $fetchStart,
                 $fetchEnd,
                 $gridStart,
@@ -84,14 +79,16 @@ final class CalendarAggregator
     /**
      * @return PromiseInterface<array{instance: ArrInstance, entries: list<CalendarEntry>, error: string|null}>
      */
-    private function buildInstancePromise(
-        ArrInstance $instance,
+    private function buildSourcePromise(
+        CalendarSource $source,
         \DateTimeImmutable $start,
         \DateTimeImmutable $end,
         \DateTimeImmutable $gridStart,
         \DateTimeImmutable $gridEnd,
         \DateTimeZone $timezone,
     ): PromiseInterface {
+        $instance = $source->getInstance();
+
         if (! $instance->isEnabled()) {
             return \React\Promise\resolve([
                 'instance' => $instance,
@@ -100,16 +97,9 @@ final class CalendarAggregator
             ]);
         }
 
-        $mapper = $this->mapperFor($instance->type);
+        $mapper = $source->getMapper();
 
-        return $this->fetchWithCache(
-            $instance->type->value,
-            $instance->id,
-            fn (): PromiseInterface => $this->client->fetchCalendar($instance, $start, $end)
-                ->then(static fn (array $raw): array => $mapper->toRecords($raw)),
-            $start,
-            $end,
-        )->then(
+        return $source->fetch($start, $end)->then(
             function (array $records) use ($instance, $mapper, $gridStart, $gridEnd, $timezone): array {
                 return [
                     'instance' => $instance,
@@ -127,14 +117,6 @@ final class CalendarAggregator
                 'error' => $error->getMessage(),
             ];
         });
-    }
-
-    private function mapperFor(ArrInstanceType $type): ArrMapper
-    {
-        return match ($type) {
-            ArrInstanceType::Radarr => $this->radarrMapper,
-            ArrInstanceType::Sonarr => $this->sonarrMapper,
-        };
     }
 
     /**
@@ -215,42 +197,6 @@ final class CalendarAggregator
         }
 
         return $cells;
-    }
-
-    /**
-     * Fetch data from a service, using cache if available.
-     *
-     * Cache keys include the instance ID to avoid collisions between
-     * multiple instances of the same service type.
-     *
-     * @param  string  $service  Service identifier ('radarr', 'sonarr')
-     * @param  string  $instanceId  Per-instance discriminator for cache key
-     * @param  callable(): PromiseInterface  $fetcher  Async function returning a promise
-     * @return PromiseInterface<array>
-     */
-    private function fetchWithCache(
-        string $service,
-        string $instanceId,
-        callable $fetcher,
-        \DateTimeImmutable $start,
-        \DateTimeImmutable $end,
-    ): PromiseInterface {
-        $cacheKey = $service.':'.$instanceId.':'.$start->format('Y-m-d').':'.$end->format('Y-m-d');
-        $cached = $this->cache->get($cacheKey);
-
-        if ($cached !== null) {
-            /** @var array $cached */
-            return \React\Promise\resolve($cached);
-        }
-
-        /** @var PromiseInterface<array> */
-        $promise = $fetcher();
-
-        return $promise->then(function (array $result) use ($cacheKey): array {
-            $this->cache->set($cacheKey, $result);
-
-            return $result;
-        });
     }
 
     /**

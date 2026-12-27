@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace ArrCal\Kernel;
 
 use ArrCal\Domain\ArrInstance;
+use ArrCal\Domain\ArrInstanceType;
 use ArrCal\Handler\CalendarApiHandler;
-use ArrCal\Service\ApiCache;
 use ArrCal\Service\ArrClient;
+use ArrCal\Service\CacheStore;
 use ArrCal\Service\CalendarAggregator;
+use ArrCal\Service\CalendarSource;
 use ArrCal\Service\InstanceConfig;
 use ArrCal\Service\IpResolver;
 use ArrCal\Service\RadarrMapper;
@@ -186,17 +188,24 @@ final class ServerKernel
             'sonarr' => [],
         ];
 
+        $client = new ArrClient($browser);
+        $cache = new CacheStore;
+        $radarrMapper = new RadarrMapper;
+        $sonarrMapper = new SonarrMapper;
+        $sources = [];
+
         foreach ($instances as $instance) {
             $statuses[$instance->type->value][] = $status($instance);
+
+            $mapper = match ($instance->type) {
+                ArrInstanceType::Radarr => $radarrMapper,
+                ArrInstanceType::Sonarr => $sonarrMapper,
+            };
+
+            $sources[] = new CalendarSource($instance, $client, $mapper, $cache);
         }
 
-        $aggregator = new CalendarAggregator(
-            $instances,
-            new ArrClient($browser),
-            new RadarrMapper,
-            new SonarrMapper,
-            new ApiCache,
-        );
+        $aggregator = new CalendarAggregator($sources);
 
         $calendarApiHandler = new CalendarApiHandler($aggregator);
 
