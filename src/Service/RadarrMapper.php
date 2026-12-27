@@ -45,7 +45,6 @@ final class RadarrMapper implements ArrMapper
                 id: $id,
                 title: (string) ($movie['title'] ?? ''),
                 titleSlug: \is_string($titleSlug) ? $titleSlug : null,
-                genres: self::normalizeGenres($movie['genres'] ?? null),
                 hasFile: (bool) ($movie['hasFile'] ?? false),
                 status: (string) ($movie['status'] ?? ''),
                 isAvailable: (bool) ($movie['isAvailable'] ?? false),
@@ -166,28 +165,7 @@ final class RadarrMapper implements ArrMapper
             title: $record->title,
             date: $date,
             releaseType: $releaseType,
-            genres: $record->genres,
         );
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function normalizeGenres(mixed $value): array
-    {
-        if (! \is_array($value)) {
-            return [];
-        }
-
-        $genres = [];
-
-        foreach ($value as $genre) {
-            if (\is_string($genre)) {
-                $genres[] = $genre;
-            }
-        }
-
-        return $genres;
     }
 
     private static function normalizeDate(mixed $value): ?string

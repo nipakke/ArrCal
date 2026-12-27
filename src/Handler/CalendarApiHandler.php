@@ -9,17 +9,6 @@ use Psr\Http\Message\ServerRequestInterface;
 use React\Http\Message\Response;
 use React\Promise\PromiseInterface;
 
-/**
- * JSON API handler for the calendar endpoint.
- *
- * Returns aggregated Radarr + Sonarr calendar data as a flat JSON entry list,
- * sorted by date/air time.
- * Used by the Svelte frontend.
- *
- * Query parameters:
- *   - month=2026-06  (YYYY-MM, defaults to the current UTC month)
- *   - refresh=1  (bypasses caches and waits for upstream)
- */
 final class CalendarApiHandler
 {
     private const int YEAR_MIN = 2020;

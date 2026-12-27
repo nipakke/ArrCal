@@ -19,7 +19,6 @@ export interface MovieEntry extends EntryBase {
   type: 'movie';
   date: string;
   releaseType: ReleaseType;
-  genres: string[];
 }
 
 export interface EpisodeEntry extends EntryBase {
@@ -56,11 +55,6 @@ export interface CalendarResponse {
 
 const BASE = '/api';
 
-/**
- * Fetch calendar data for a given month.
- * @param month - YYYY-MM format
- * @param options - abort signal and force-refresh flag
- */
 export async function fetchCalendar(
   month: string,
   options: { signal?: AbortSignal; refresh?: boolean } = {},

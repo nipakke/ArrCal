@@ -32,8 +32,11 @@ final class CalendarSource
     /** @var array<string, array{at: int, error: string}> */
     private array $failures = [];
 
-    /** @var array<int, true>|null */
-    private ?array $lastQueueIds = null;
+    /** @var array<int, list<QueueRecord>>|null */
+    private ?array $lastQueue = null;
+
+    /** @var array<int, array{records: list<QueueRecord>, generation: int, at: int}> */
+    private array $departed = [];
 
     private int $calendarGeneration = 0;
 
@@ -170,6 +173,28 @@ final class CalendarSource
         $entry = $this->getCachedEntry($this->queueCacheKey(), $this->now(), self::QUEUE_STALE_SECONDS);
 
         return $entry === null ? [] : $this->queueRecords($entry['records']);
+    }
+
+    /**
+     * Records that left the queue after this range was last fetched. Their
+     * cached calendar data predates the import, so without these a finished
+     * download would show as missing until the refresh completes.
+     *
+     * @return list<QueueRecord>
+     */
+    public function getDepartedQueueRecords(\DateTimeImmutable $start, \DateTimeImmutable $end): array
+    {
+        $seen = $this->calendarSeenGeneration[$this->cacheKey($start, $end)] ?? 0;
+        $now = $this->now();
+        $records = [];
+
+        foreach ($this->departed as $departed) {
+            if ($departed['generation'] > $seen && $now - $departed['at'] <= self::QUEUE_STALE_SECONDS) {
+                $records = [...$records, ...$departed['records']];
+            }
+        }
+
+        return $records;
     }
 
     /**
@@ -341,25 +366,33 @@ final class CalendarSource
         $queued = [];
 
         foreach ($this->queueRecords($records) as $record) {
-            $queued[$record->id] = true;
+            $queued[$record->id][] = $record;
         }
 
-        $previous = $this->lastQueueIds;
-        $this->lastQueueIds = $queued;
+        $now = $this->now();
+        $this->departed = \array_filter(
+            \array_diff_key($this->departed, $queued),
+            static fn (array $departed): bool => $now - $departed['at'] <= self::QUEUE_STALE_SECONDS,
+        );
 
-        if ($previous === null) {
+        $left = \array_diff_key($this->lastQueue ?? [], $queued);
+        $this->lastQueue = $queued;
+
+        if ($left === []) {
             return false;
         }
 
-        foreach ($previous as $id => $_queued) {
-            if (! isset($queued[$id])) {
-                $this->calendarGeneration++;
+        $this->calendarGeneration++;
 
-                return true;
-            }
+        foreach ($left as $id => $leftRecords) {
+            $this->departed[$id] = [
+                'records' => $leftRecords,
+                'generation' => $this->calendarGeneration,
+                'at' => $now,
+            ];
         }
 
-        return false;
+        return true;
     }
 
     /**

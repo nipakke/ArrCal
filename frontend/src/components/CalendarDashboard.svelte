@@ -246,6 +246,7 @@
   let cooldownEpoch = $state(0);
   const requester = createCalendarRequester(fetchCalendar, () => {
     cooldownEpoch += 1;
+    if (query.isError) void query.refetch();
   });
 
   const queryClient = useQueryClient();
@@ -270,11 +271,9 @@
     refetchInterval: (query) => {
       if (!requester.canAutoRefetch()) return false;
       const state = query.state;
-      if (state.status !== 'success' || !state.data || state.data.month !== currentMonth) {
-        return IDLE_REFETCH_INTERVAL;
-      }
+      if (!state.data || state.data.month !== currentMonth) return IDLE_REFETCH_INTERVAL;
       const refreshing = state.data.services.some((inst) => inst.refreshing);
-      if (refreshing) return ACTIVE_REFETCH_INTERVAL;
+      if (refreshing) return state.status === 'error' ? QUEUE_REFETCH_INTERVAL : ACTIVE_REFETCH_INTERVAL;
       const inQueue = state.data.entries.some((e) => e.status === 'queued' || e.status === 'downloading');
       return inQueue ? QUEUE_REFETCH_INTERVAL : IDLE_REFETCH_INTERVAL;
     },
