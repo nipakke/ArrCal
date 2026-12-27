@@ -11,7 +11,7 @@ Evidence labels: **Reproduced** means the code was run and showed it, **Source**
 - **Dead OPcache/JIT settings:** `docker/php.ini` never sets `opcache.enable_cli`, which is off by default, so it has no effect on this CLI server. Delete the file. ArrCal mostly waits on the network, so I expect no noticeable gain from enabling it (Unverified).
 - **Shutdown:** PHP runs as process 1 without a signal handler, so `docker stop` probably waits for the kill timeout (Unverified). Add `tini`.
 - **Health check:** add `GET /healthz`. It should report only that ArrCal itself is running, so a Radarr outage does not restart the container.
-- **Non-root user:** use an unprivileged account. The image listens on port 80 by default; moving to 8080 is safest but **breaks existing port mappings**, see Open decisions.
+- **Port and user stay as they are:** moving off port 80 would break existing port mappings, and this ships in a 1.x release.
 - **Layer caching:** copy `composer.json` and `composer.lock` and install dependencies before copying the source.
 - **Image content:** copy only the PHP directories instead of `COPY . /app`. The frontend source currently ends up in the runtime image, and local builds also include `frontend/node_modules`.
 - **arm64:** publish `linux/amd64` and `linux/arm64`. Only amd64 is built today.
@@ -44,13 +44,11 @@ The repo has no tests by choice, and I would not add a full suite. The one place
 
 ## Open decisions
 
-- Move the container from port 80 to 8080? Recommendation: yes, but only in a major release together with `flat-calendar-api`.
 - Add a few tests for pure logic? Recommendation: yes, limited to status mapping, cache behaviour and the grid builder.
 
 ## Steps
 
 - [ ] Docker: `tini`, health check, layer caching, smaller image, remove `docker/php.ini`
-- [ ] Non-root user and port, after the decision below
 - [ ] arm64 image
 - [ ] CI: `svelte-check`, Docker build, demo deployment, pinned actions
 - [ ] Security: CORS, static path check, cache headers

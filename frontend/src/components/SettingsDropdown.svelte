@@ -1,18 +1,18 @@
 <script lang="ts">
-  import type { InstanceStatus } from '../lib/api.js';
+  import type { ServiceStatus } from '../lib/api.js';
   import { DEFAULT_SETTINGS, type ServiceFilter, type Settings, type StatusFilter, type ViewMode } from '../lib/settings.js';
 
   let container: HTMLDetailsElement;
 
   let {
     settings = DEFAULT_SETTINGS,
-    radarrInstances = [] as InstanceStatus[],
-    sonarrInstances = [] as InstanceStatus[],
+    radarrInstances = [] as ServiceStatus[],
+    sonarrInstances = [] as ServiceStatus[],
     onchange,
   }: {
     settings?: Settings;
-    radarrInstances?: InstanceStatus[];
-    sonarrInstances?: InstanceStatus[];
+    radarrInstances?: ServiceStatus[];
+    sonarrInstances?: ServiceStatus[];
     onchange?: (s: Settings) => void;
   } = $props();
 

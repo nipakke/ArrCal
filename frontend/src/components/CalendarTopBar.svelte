@@ -31,7 +31,7 @@
 </nav>
 
 <script lang="ts">
-  import type { InstanceStatus } from '../lib/api.js';
+  import type { ServiceStatus } from '../lib/api.js';
   import type { Settings } from '../lib/settings.js';
   import SettingsDropdown from './SettingsDropdown.svelte';
 
@@ -50,8 +50,8 @@
     nextMonth: string;
     monthName: string;
     settings: Settings;
-    radarrInstances?: InstanceStatus[];
-    sonarrInstances?: InstanceStatus[];
+    radarrInstances?: ServiceStatus[];
+    sonarrInstances?: ServiceStatus[];
     isTodayMonth?: boolean;
     onMonthChange: (month: string) => void;
     onSettingsChange: (s: Settings) => void;

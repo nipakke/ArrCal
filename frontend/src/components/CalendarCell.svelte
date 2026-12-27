@@ -11,8 +11,8 @@
   <!-- Entries on top - natural flow so cell expands to fit all entries -->
     <div class="relative z-10 opacity-77 hover:opacity-100 transition-all duration-150 p-0.5">
     <div class="space-y-0.5">
-      {#each entries as entry}
-        <EntryBadge {entry} {radarrInstances} {sonarrInstances} />
+      {#each entries as entry (entry.id)}
+        <EntryBadge {entry} {services} />
       {/each}
     </div>
   </div>
@@ -20,23 +20,22 @@
 
 <script lang="ts">
   import EntryBadge from './EntryBadge.svelte';
-  import type { CalendarCell as CalendarCellType, CalendarEntry, InstanceStatus } from '../lib/api.js';
+  import type { ServiceStatus } from '../lib/api.js';
+  import type { CalendarCell as CalendarCellType } from '../lib/grid.js';
 
   let {
     cell,
     today = '',
     currentMonth = '',
-    radarrInstances = [] as InstanceStatus[],
-    sonarrInstances = [] as InstanceStatus[],
+    services = [] as ServiceStatus[],
   }: {
     cell: CalendarCellType;
     today?: string;
     currentMonth?: string;
-    radarrInstances?: InstanceStatus[];
-    sonarrInstances?: InstanceStatus[];
+    services?: ServiceStatus[];
   } = $props();
 
   const isToday = $derived(cell.date === today);
   const isCurrent = $derived(cell.date.slice(0, 7) === currentMonth);
-  const entries = $derived<CalendarEntry[]>(cell.entries ?? []);
+  const entries = $derived(cell.entries);
 </script>

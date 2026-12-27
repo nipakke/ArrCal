@@ -10,19 +10,4 @@ enum MediaStatus: string
     case Missing = 'missing';
     case Upcoming = 'upcoming';
     case Error = 'error';
-
-    /**
-     * Return a human-readable label for the media status.
-     *
-     * Used by the frontend to display friendly status names.
-     */
-    public function label(): string
-    {
-        return match ($this) {
-            self::Downloaded => 'Downloaded',
-            self::Missing => 'Missing',
-            self::Upcoming => 'Upcoming',
-            self::Error => 'Error',
-        };
-    }
 }

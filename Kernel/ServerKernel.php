@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace ArrCal\Kernel;
 
-use ArrCal\Domain\ArrInstance;
 use ArrCal\Domain\ArrInstanceType;
 use ArrCal\Handler\CalendarApiHandler;
 use ArrCal\Service\ArrClient;
@@ -175,19 +174,6 @@ final class ServerKernel
 
         $instances = (new InstanceConfig)->getInstances();
 
-        $status = static fn (ArrInstance $instance): array => [
-            'id' => $instance->id,
-            'label' => $instance->label,
-            'enabled' => $instance->isEnabled(),
-            'url' => $instance->publicUrl,
-            'error' => $instance->error,
-        ];
-
-        $statuses = [
-            'radarr' => [],
-            'sonarr' => [],
-        ];
-
         $client = new ArrClient($browser);
         $cache = new CacheStore;
         $radarrMapper = new RadarrMapper;
@@ -195,8 +181,6 @@ final class ServerKernel
         $sources = [];
 
         foreach ($instances as $instance) {
-            $statuses[$instance->type->value][] = $status($instance);
-
             $mapper = match ($instance->type) {
                 ArrInstanceType::Radarr => $radarrMapper,
                 ArrInstanceType::Sonarr => $sonarrMapper,
@@ -209,30 +193,17 @@ final class ServerKernel
 
         $calendarApiHandler = new CalendarApiHandler($aggregator);
 
-        // ── App bootstrap config (injected into SPA HTML) ──────────
-
-        $appConfig = \json_encode($statuses, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-
-        $configScript = '<script>window.__ARR_CONFIG__='.$appConfig.';</script>';
-
         // ── Routes ──────────────────────────────────────────────────
 
         $dispatcher = FastRoute\simpleDispatcher(
-            function (RouteCollector $r) use ($calendarApiHandler, $appConfig): void {
+            function (RouteCollector $r) use ($calendarApiHandler): void {
                 $r->addRoute('GET', '/api/calendar', $calendarApiHandler);
-                $r->addRoute('GET', '/api/config', static function () use ($appConfig): Response {
-                    return new Response(
-                        200,
-                        ['Content-Type' => 'application/json', 'Access-Control-Allow-Origin' => '*'],
-                        $appConfig,
-                    );
-                });
             },
         );
 
         // ── HTTP server with middleware ─────────────────────────────
 
-        $http = new HttpServer(function (ServerRequestInterface $request) use ($dispatcher, $configScript) {
+        $http = new HttpServer(function (ServerRequestInterface $request) use ($dispatcher) {
             $path = $request->getUri()->getPath();
 
             // ── Rate limiting ───────────────────────────────────────
@@ -268,8 +239,6 @@ final class ServerKernel
                     $content = \file_get_contents($spaFile);
 
                     if ($content !== false) {
-                        $content = \str_replace('<!--ARR_CONFIG-->', $configScript, $content);
-
                         return new Response(200, ['Content-Type' => 'text/html'], $content);
                     }
                 }

@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace ArrCal\Service;
 
 use ArrCal\Domain\ArrInstance;
-use ArrCal\Domain\CalendarEntry;
 use ArrCal\Domain\MediaStatus;
-use ArrCal\Domain\MediaType;
+use ArrCal\Domain\MovieEntry;
 use ArrCal\Domain\MovieRecord;
 
 final class RadarrMapper implements ArrMapper
@@ -25,6 +24,11 @@ final class RadarrMapper implements ArrMapper
                 continue;
             }
 
+            $id = $movie['id'] ?? null;
+            if (! \is_int($id)) {
+                continue;
+            }
+
             $inCinemas = self::normalizeDate($movie['inCinemas'] ?? null);
             $digitalRelease = self::normalizeDate($movie['digitalRelease'] ?? null);
             $physicalRelease = self::normalizeDate($movie['physicalRelease'] ?? null);
@@ -33,13 +37,13 @@ final class RadarrMapper implements ArrMapper
                 continue;
             }
 
+            $titleSlug = $movie['titleSlug'] ?? null;
+
             $records[] = new MovieRecord(
-                id: $movie['id'] ?? null,
+                id: $id,
                 title: (string) ($movie['title'] ?? ''),
-                titleSlug: $movie['titleSlug'] ?? null,
-                year: $movie['year'] ?? null,
-                genres: $movie['genres'] ?? [],
-                monitored: (bool) ($movie['monitored'] ?? false),
+                titleSlug: \is_string($titleSlug) ? $titleSlug : null,
+                genres: self::normalizeGenres($movie['genres'] ?? null),
                 hasFile: (bool) ($movie['hasFile'] ?? false),
                 status: (string) ($movie['status'] ?? ''),
                 isAvailable: (bool) ($movie['isAvailable'] ?? false),
@@ -54,19 +58,17 @@ final class RadarrMapper implements ArrMapper
 
     /**
      * @param  array<int, mixed>  $records
-     * @return list<CalendarEntry>
+     * @return list<MovieEntry>
      */
     public function toEntries(
         array $records,
         ArrInstance $instance,
-        \DateTimeImmutable $gridStart,
-        \DateTimeImmutable $gridEnd,
-        \DateTimeZone $timezone,
+        \DateTimeImmutable $rangeStart,
+        \DateTimeImmutable $rangeEnd,
     ): array {
         $entries = [];
-        $publicUrl = $instance->publicUrl ?? '';
-        $gridStartDate = $gridStart->format('Y-m-d');
-        $gridEndDate = $gridEnd->format('Y-m-d');
+        $rangeStartDate = $rangeStart->format('Y-m-d');
+        $rangeEndDate = $rangeEnd->format('Y-m-d');
 
         foreach ($records as $record) {
             if (! $record instanceof MovieRecord) {
@@ -74,17 +76,17 @@ final class RadarrMapper implements ArrMapper
             }
 
             $releaseDates = [
-                [$record->inCinemas, 'In Cinemas'],
-                [$record->digitalRelease, 'Digital'],
-                [$record->physicalRelease, 'Physical'],
+                [$record->inCinemas, 'cinema'],
+                [$record->digitalRelease, 'digital'],
+                [$record->physicalRelease, 'physical'],
             ];
 
             foreach ($releaseDates as [$date, $releaseType]) {
-                if ($date === null || $date < $gridStartDate || $date > $gridEndDate) {
+                if ($date === null || $date < $rangeStartDate || $date > $rangeEndDate) {
                     continue;
                 }
 
-                $entries[] = $this->toEntry($record, $date, $releaseType, $instance, $publicUrl);
+                $entries[] = $this->toEntry($record, $date, $releaseType, $instance);
             }
         }
 
@@ -96,8 +98,7 @@ final class RadarrMapper implements ArrMapper
         string $date,
         string $releaseType,
         ArrInstance $instance,
-        string $publicUrl,
-    ): CalendarEntry {
+    ): MovieEntry {
         $mediaStatus = match (true) {
             $record->hasFile => MediaStatus::Downloaded,
             $record->status === 'deleted' => MediaStatus::Error,
@@ -105,27 +106,39 @@ final class RadarrMapper implements ArrMapper
             default => MediaStatus::Upcoming,
         };
 
-        $slug = $record->titleSlug ?? $record->id;
-        $url = $slug !== null ? "{$publicUrl}/movie/{$slug}" : null;
+        $slug = $record->titleSlug ?? (string) $record->id;
+        $url = $instance->publicUrl !== null ? "{$instance->publicUrl}/movie/{$slug}" : null;
 
-        return new CalendarEntry(
-            date: new \DateTimeImmutable($date, new \DateTimeZone('UTC')),
-            title: $record->title,
-            type: MediaType::Movie,
-            status: $mediaStatus,
-            serviceSource: 'radarr',
-            monitored: $record->monitored,
-            url: $url,
-            metadata: [
-                'movieId' => $record->id,
-                'movieSlug' => $record->titleSlug,
-                'year' => $record->year,
-                'genres' => $record->genres,
-                'releaseType' => $releaseType,
-            ],
+        return new MovieEntry(
+            id: "{$instance->id}:{$record->id}:{$releaseType}",
             instanceId: $instance->id,
-            instanceLabel: $instance->label,
+            status: $mediaStatus,
+            url: $url,
+            title: $record->title,
+            date: $date,
+            releaseType: $releaseType,
+            genres: $record->genres,
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function normalizeGenres(mixed $value): array
+    {
+        if (! \is_array($value)) {
+            return [];
+        }
+
+        $genres = [];
+
+        foreach ($value as $genre) {
+            if (\is_string($genre)) {
+                $genres[] = $genre;
+            }
+        }
+
+        return $genres;
     }
 
     private static function normalizeDate(mixed $value): ?string

@@ -1,43 +1,54 @@
 export type MediaStatus = 'downloaded' | 'missing' | 'upcoming' | 'error';
 
-export interface CalendarEntry {
-  title: string;
-  type: 'movie' | 'episode';
-  status: MediaStatus;
-  statusLabel: string;
-  serviceSource: 'radarr' | 'sonarr';
-  monitored: boolean;
-  url: string | null;
-  metadata: Record<string, unknown>;
-  instanceId?: string;
-  instanceLabel?: string;
-}
+export type ReleaseType = 'cinema' | 'digital' | 'physical';
 
-export interface CalendarCell {
-  date: string;
-  day: number;
-  entries: CalendarEntry[];
-}
+export type ServiceType = 'radarr' | 'sonarr';
 
-export interface InstanceStatus {
+interface EntryBase {
   id: string;
+  instanceId: string;
+  status: MediaStatus;
+  url: string | null;
+  title: string;
+}
+
+export interface MovieEntry extends EntryBase {
+  type: 'movie';
+  date: string;
+  releaseType: ReleaseType;
+  genres: string[];
+}
+
+export interface EpisodeEntry extends EntryBase {
+  type: 'episode';
+  seriesTitle: string | null;
+  season: number | null;
+  episode: number | null;
+  airDateUtc: string;
+}
+
+export type CalendarEntry = MovieEntry | EpisodeEntry;
+
+export const RELEASE_TYPE_LABELS: Record<ReleaseType, string> = {
+  cinema: 'In Cinemas',
+  digital: 'Digital',
+  physical: 'Physical',
+};
+
+export interface ServiceStatus {
+  id: string;
+  type: ServiceType;
   label: string | null;
   enabled: boolean;
-  url: string | null;
   error: string | null;
-}
-
-export interface ServiceStatus extends InstanceStatus {
   fetchedAt: string | null;
   refreshing: boolean;
 }
 
 export interface CalendarResponse {
-  calendarCells: CalendarCell[];
-  services: {
-    radarr: ServiceStatus[];
-    sonarr: ServiceStatus[];
-  };
+  month: string;
+  entries: CalendarEntry[];
+  services: ServiceStatus[];
 }
 
 const BASE = '/api';
@@ -45,12 +56,10 @@ const BASE = '/api';
 /**
  * Fetch calendar data for a given month.
  * @param month - YYYY-MM format
- * @param tz - IANA timezone name used to group entries by local day
  * @param signal - abort signal for cancelled requests
  */
 export async function fetchCalendar(
   month: string,
-  tz: string,
   signal?: AbortSignal,
 ): Promise<CalendarResponse> {
   // DEMO mode: deterministic mock data, no network — dynamic import allows Vite
@@ -61,7 +70,7 @@ export async function fetchCalendar(
   }
 
   // PRODUCTION: fetch from server
-  const res = await fetch(`${BASE}/calendar?month=${month}&tz=${encodeURIComponent(tz)}`, { signal });
+  const res = await fetch(`${BASE}/calendar?month=${encodeURIComponent(month)}`, { signal });
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: 'Unknown error' }));

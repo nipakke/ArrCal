@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace ArrCal\Service;
 
 use ArrCal\Domain\ArrInstance;
-use ArrCal\Domain\CalendarEntry;
+use ArrCal\Domain\EpisodeEntry;
 use ArrCal\Domain\EpisodeRecord;
 use ArrCal\Domain\MediaStatus;
-use ArrCal\Domain\MediaType;
 
 final class SonarrMapper implements ArrMapper
 {
@@ -26,6 +25,11 @@ final class SonarrMapper implements ArrMapper
                 continue;
             }
 
+            $id = $episode['id'] ?? null;
+            if (! \is_int($id)) {
+                continue;
+            }
+
             $airDateUtc = $episode['airDateUtc'] ?? null;
 
             if (! \is_string($airDateUtc)) {
@@ -33,22 +37,29 @@ final class SonarrMapper implements ArrMapper
             }
 
             try {
-                new \DateTimeImmutable($airDateUtc, $utc);
+                $airDateUtc = (new \DateTimeImmutable($airDateUtc, $utc))
+                    ->setTimezone($utc)
+                    ->format('Y-m-d\TH:i:s\Z');
             } catch (\Throwable) {
                 continue;
             }
 
             $series = \is_array($episode['series'] ?? null) ? $episode['series'] : [];
 
+            $seriesTitle = $series['title'] ?? null;
+            $seriesSlug = $series['titleSlug'] ?? $series['slug'] ?? null;
+            $seasonNumber = $episode['seasonNumber'] ?? null;
+            $episodeNumber = $episode['episodeNumber'] ?? null;
+
             $records[] = new EpisodeRecord(
+                id: $id,
                 title: (string) ($episode['title'] ?? ''),
-                monitored: (bool) ($episode['monitored'] ?? false),
-                hasFile: ($episode['episodeFileId'] ?? 0) > 0,
+                hasFile: (int) ($episode['episodeFileId'] ?? 0) > 0,
                 airDateUtc: $airDateUtc,
-                seriesTitle: $series['title'] ?? null,
-                seriesSlug: $series['titleSlug'] ?? $series['slug'] ?? null,
-                seasonNumber: $episode['seasonNumber'] ?? null,
-                episodeNumber: $episode['episodeNumber'] ?? null,
+                seriesTitle: \is_string($seriesTitle) ? $seriesTitle : null,
+                seriesSlug: \is_string($seriesSlug) ? $seriesSlug : null,
+                seasonNumber: \is_int($seasonNumber) ? $seasonNumber : null,
+                episodeNumber: \is_int($episodeNumber) ? $episodeNumber : null,
             );
         }
 
@@ -57,59 +68,50 @@ final class SonarrMapper implements ArrMapper
 
     /**
      * @param  array<int, mixed>  $records
-     * @return list<CalendarEntry>
+     * @return list<EpisodeEntry>
      */
     public function toEntries(
         array $records,
         ArrInstance $instance,
-        \DateTimeImmutable $gridStart,
-        \DateTimeImmutable $gridEnd,
-        \DateTimeZone $timezone,
+        \DateTimeImmutable $rangeStart,
+        \DateTimeImmutable $rangeEnd,
     ): array {
         $entries = [];
-        $utc = new \DateTimeZone('UTC');
-        $gridStartDate = $gridStart->format('Y-m-d');
-        $gridEndDate = $gridEnd->format('Y-m-d');
-        $publicUrl = $instance->publicUrl ?? '';
+        $rangeStartDate = $rangeStart->format('Y-m-d');
+        $rangeEndDate = $rangeEnd->format('Y-m-d');
+        $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 
         foreach ($records as $record) {
             if (! $record instanceof EpisodeRecord) {
                 continue;
             }
 
-            $dateStr = (new \DateTimeImmutable($record->airDateUtc, $utc))
-                ->setTimezone($timezone)
-                ->format('Y-m-d');
+            $dateStr = \substr($record->airDateUtc, 0, 10);
 
-            if ($dateStr < $gridStartDate || $dateStr > $gridEndDate) {
+            if ($dateStr < $rangeStartDate || $dateStr > $rangeEndDate) {
                 continue;
             }
 
             $mediaStatus = match (true) {
                 $record->hasFile => MediaStatus::Downloaded,
-                new \DateTimeImmutable($record->airDateUtc) > new \DateTimeImmutable('now') => MediaStatus::Upcoming,
+                new \DateTimeImmutable($record->airDateUtc) > $now => MediaStatus::Upcoming,
                 default => MediaStatus::Missing,
             };
 
-            $slug = $record->seriesSlug;
-            $url = $slug !== null ? "{$publicUrl}/series/{$slug}" : null;
+            $url = $record->seriesSlug !== null && $instance->publicUrl !== null
+                ? "{$instance->publicUrl}/series/{$record->seriesSlug}"
+                : null;
 
-            $entries[] = new CalendarEntry(
-                date: new \DateTimeImmutable($dateStr, $utc),
-                title: $record->title,
-                type: MediaType::Episode,
-                status: $mediaStatus,
-                serviceSource: 'sonarr',
-                monitored: $record->monitored,
-                url: $url,
-                metadata: [
-                    'seriesTitle' => $record->seriesTitle,
-                    'seasonNumber' => $record->seasonNumber,
-                    'episodeNumber' => $record->episodeNumber,
-                    'airDateUtc' => $record->airDateUtc,
-                ],
+            $entries[] = new EpisodeEntry(
+                id: "{$instance->id}:{$record->id}",
                 instanceId: $instance->id,
-                instanceLabel: $instance->label,
+                status: $mediaStatus,
+                url: $url,
+                title: $record->title,
+                seriesTitle: $record->seriesTitle,
+                season: $record->seasonNumber,
+                episode: $record->episodeNumber,
+                airDateUtc: $record->airDateUtc,
             );
         }
 

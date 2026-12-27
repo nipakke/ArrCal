@@ -11,59 +11,46 @@
 </a>
 
 <script lang="ts">
-  import type { CalendarEntry, InstanceStatus, MediaStatus } from '../lib/api.js';
-  import { sourceColor, sourceIndex } from '../lib/sourceColor.js';
+  import { RELEASE_TYPE_LABELS, type CalendarEntry, type MediaStatus, type ServiceStatus } from '../lib/api.js';
+  import { findService, serviceColor } from '../lib/sourceColor.js';
 
   let {
     entry,
-    radarrInstances = [],
-    sonarrInstances = [],
+    services = [],
   }: {
     entry: CalendarEntry;
-    radarrInstances?: InstanceStatus[];
-    sonarrInstances?: InstanceStatus[];
+    services?: ServiceStatus[];
   } = $props();
 
   const borderClass = $derived(computeBorderClass(entry.status));
 
-  const bgClass = $derived.by(() => {
-    const instances = entry.serviceSource === 'sonarr' ? sonarrInstances : radarrInstances;
-    return sourceColor(entry.serviceSource, sourceIndex(instances, entry.instanceId), 'badge');
-  });
+  const bgClass = $derived(serviceColor(services, entry.instanceId, 'badge'));
+
+  const service = $derived(findService(services, entry.instanceId));
 
   const displayTitle = $derived(
-    entry.type === 'episode' && entry.metadata?.seriesTitle
-      ? entry.metadata.seriesTitle as string
-      : entry.title,
+    entry.type === 'episode' ? (entry.seriesTitle || entry.title) : entry.title,
   );
 
   /** Tooltip combines title with instance label for context */
   const displayTitleTooltip = $derived(
-    entry.instanceLabel
-      ? `${displayTitle} [${entry.instanceLabel}]`
-      : displayTitle,
+    service?.label ? `${displayTitle} [${service.label}]` : displayTitle,
   );
 
   const episodeTag = $derived(
-    entry.type === 'episode' &&
-    entry.metadata?.seasonNumber != null &&
-    entry.metadata?.episodeNumber != null
-      ? `${entry.metadata.seasonNumber}x${entry.metadata.episodeNumber}`
+    entry.type === 'episode' && entry.season != null && entry.episode != null
+      ? `${entry.season}x${entry.episode}`
       : null,
   );
 
   const displayTime = $derived(formatTime(entry));
 
   const releaseLabel = $derived(
-    entry.type === 'movie' && entry.metadata?.releaseType && typeof entry.metadata.releaseType === 'string'
-      ? entry.metadata.releaseType as string
-      : null,
+    entry.type === 'movie' ? RELEASE_TYPE_LABELS[entry.releaseType] : null,
   );
 
   /** Unobtrusive instance label indicator (e.g. [HD], [4K]) */
-  const instanceLabelTag = $derived(
-    entry.instanceLabel ? `[${entry.instanceLabel}]` : null,
-  );
+  const instanceLabelTag = $derived(service?.label ? `[${service.label}]` : null);
 
   const detailLine = $derived(
     [episodeTag, releaseLabel, instanceLabelTag, displayTime].filter(Boolean).join(' · '),
@@ -73,16 +60,13 @@
 
   function formatTime(entry: CalendarEntry): string | null {
     if (entry.type === 'episode') {
-      const airDate = entry.metadata?.airDateUtc;
-      if (airDate && typeof airDate === 'string') {
-        const d = new Date(airDate);
-        if (isNaN(d.getTime())) return null;
-        return d.toLocaleTimeString('en-US', {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true,
-        });
-      }
+      const d = new Date(entry.airDateUtc);
+      if (Number.isNaN(d.getTime())) return null;
+      return d.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      });
     }
     return null;
   }

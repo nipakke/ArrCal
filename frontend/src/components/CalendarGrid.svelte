@@ -11,8 +11,8 @@
 
     <!-- Calendar grid -->
     <div class="grid grid-cols-7 gap-px bg-base-300/40 rounded-box overflow-hidden border border-base-300">
-      {#each cells as cell}
-        <CalendarCell {cell} {today} {currentMonth} {radarrInstances} {sonarrInstances} />
+      {#each cells as cell (cell.date)}
+        <CalendarCell {cell} {today} {currentMonth} {services} />
       {/each}
     </div>
   </div>
@@ -20,20 +20,19 @@
 
 <script lang="ts">
   import CalendarCell from './CalendarCell.svelte';
-  import type { CalendarCell as CalendarCellType, InstanceStatus } from '../lib/api.js';
+  import type { ServiceStatus } from '../lib/api.js';
+  import type { CalendarCell as CalendarCellType } from '../lib/grid.js';
 
   let {
     cells = [] as CalendarCellType[],
     today = '',
     currentMonth = '',
-    radarrInstances = [] as InstanceStatus[],
-    sonarrInstances = [] as InstanceStatus[],
+    services = [] as ServiceStatus[],
   }: {
     cells?: CalendarCellType[];
     today?: string;
     currentMonth?: string;
-    radarrInstances?: InstanceStatus[];
-    sonarrInstances?: InstanceStatus[];
+    services?: ServiceStatus[];
   } = $props();
 
   const dayHeaders = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

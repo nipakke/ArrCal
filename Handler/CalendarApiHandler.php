@@ -12,13 +12,12 @@ use React\Promise\PromiseInterface;
 /**
  * JSON API handler for the calendar endpoint.
  *
- * Returns aggregated Radarr + Sonarr calendar data as JSON,
- * grouped by date with pre-computed calendar grid cells.
+ * Returns aggregated Radarr + Sonarr calendar data as a flat JSON entry list,
+ * sorted by date/air time.
  * Used by the Svelte frontend.
  *
  * Query parameters:
- *   - month=2026-06  (YYYY-MM, defaults to the current month)
- *   - tz=America%2FNew_York  (IANA timezone, defaults to UTC)
+ *   - month=2026-06  (YYYY-MM, defaults to the current UTC month)
  *   - refresh=1  (bypasses caches and waits for upstream)
  */
 final class CalendarApiHandler
@@ -34,8 +33,7 @@ final class CalendarApiHandler
     public function __invoke(ServerRequestInterface $request): PromiseInterface
     {
         $params = $request->getQueryParams();
-        $timezone = $this->parseTimezone($params);
-        $monthStart = $this->parseMonthStart($params, $timezone);
+        $monthStart = $this->parseMonthStart($params);
 
         if ($monthStart instanceof Response) {
             return \React\Promise\resolve($monthStart);
@@ -43,7 +41,7 @@ final class CalendarApiHandler
 
         $refresh = ($params['refresh'] ?? null) === '1';
 
-        return $this->aggregator->getCalendar($monthStart, $timezone, $refresh)
+        return $this->aggregator->getCalendar($monthStart, $refresh)
             ->then(
                 fn (array $result): Response => $this->jsonResponse($result),
                 fn (\Throwable $e): Response => $this->errorResponse($e),
@@ -53,11 +51,11 @@ final class CalendarApiHandler
     /**
      * @param  array<string, mixed>  $params
      */
-    private function parseMonthStart(array $params, \DateTimeZone $timezone): \DateTimeImmutable|Response
+    private function parseMonthStart(array $params): \DateTimeImmutable|Response
     {
         if (! \array_key_exists('month', $params) || $params['month'] === null || $params['month'] === '') {
             return new \DateTimeImmutable(
-                (new \DateTimeImmutable('now', $timezone))->format('Y-m').'-01',
+                (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m').'-01',
                 new \DateTimeZone('UTC'),
             );
         }
@@ -79,23 +77,6 @@ final class CalendarApiHandler
             \sprintf('%04d-%02d-01', $year, $month),
             new \DateTimeZone('UTC'),
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $params
-     */
-    private function parseTimezone(array $params): \DateTimeZone
-    {
-        $tz = $params['tz'] ?? null;
-
-        if (\is_string($tz) && $tz !== '') {
-            try {
-                return new \DateTimeZone($tz);
-            } catch (\Throwable) {
-            }
-        }
-
-        return new \DateTimeZone('UTC');
     }
 
     private function jsonResponse(array $result): Response

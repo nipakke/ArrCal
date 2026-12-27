@@ -1,11 +1,10 @@
 ---
 status: idea
-blocked-by: [flat-calendar-api]
 ---
 
 # Covers
 
-Show posters from Radarr and Sonarr next to the titles. Build after `flat-calendar-api`, which decides the entry shape. Details are still open to revision.
+Show posters from Radarr and Sonarr next to the titles. Details are still open to revision.
 
 *Source:* the calendar data we already fetch lists poster images for movies and series, so no extra calendar request is needed.
 
@@ -39,7 +38,7 @@ Show posters from Radarr and Sonarr next to the titles. Build after `flat-calend
 
 ## Open decisions
 
-- The user has revisions to the display; ask for them before starting.
+- Open the PR and leave it unmerged; the user reviews the display in the running app.
 
 ## Steps
 
