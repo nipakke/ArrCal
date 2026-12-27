@@ -1,6 +1,5 @@
 ---
 status: idea
-blocked-by: [flat-calendar-api]
 ---
 
 # Frontend improvements
@@ -12,7 +11,7 @@ blocked-by: [flat-calendar-api]
 | 3 | Refresh button with "updated at" | The API already has `refresh=1` and `fetchedAt`. |
 | 4 | Preload the previous and next month | Month changes feel instant. |
 | 5 | Show status as text or an icon | It is only a border colour now, and `error` looks the same as `missing`. |
-| 6 | Monday/Sunday week start and local date formats | `en-US` is hard-coded in four places. Needs `flat-calendar-api`. |
+| 6 | Monday/Sunday week start and local date formats | `en-US` is hard-coded in four places. |
 | 7 | Default to the agenda on small screens | The month grid is at least 800px wide. |
 | 8 | Render entries without a URL as plain text | They currently open a new tab at `#`. |
 | 9 | Fix the settings menu for keyboard users | It declares `role="menu"` without menu items, and Escape does not close it. |

@@ -8,19 +8,19 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 ## Ownership
 
 - `Handler/` parses the request and builds the response.
-- `Service/CalendarAggregator.php` combines the calendar sources, merges entries and builds the calendar grid.
+- `Service/CalendarAggregator.php` combines the calendar sources, merges and sorts entries, and returns the flat entry list with service statuses; the browser builds the grid.
 - `Service/CalendarSource.php` owns per-instance caching, shared in-flight and background fetches, and cache keys.
 - `Service/CacheStore.php` is the shared TTL/LRU store for trimmed records and their `fetchedAt` timestamps.
 - `Service/ArrClient.php` owns upstream HTTP and turns its errors into `RuntimeException`.
-- `Service/RadarrMapper.php` and `Service/SonarrMapper.php` turn raw upstream JSON into trimmed records and then `CalendarEntry` values, chosen by instance type when `ServerKernel` wires sources.
-- `Domain/` holds `CalendarEntry`, `ArrInstance`, media enums and the trimmed `MovieRecord`/`EpisodeRecord` values.
+- `Service/RadarrMapper.php` and `Service/SonarrMapper.php` turn raw upstream JSON into trimmed records and then `MovieEntry`/`EpisodeEntry` values, chosen by instance type when `ServerKernel` wires sources.
+- `Domain/` holds `MovieEntry`, `EpisodeEntry`, `ArrInstance`, `MediaStatus` and the trimmed `MovieRecord`/`EpisodeRecord` values.
 - `Kernel/ServerKernel.php` owns wiring, routes and middleware.
 
 ## Instances
 
 - `InstanceConfig` is the only parser of numbered instance variables and the only validator. Everything else takes the `ArrInstance` values it returns.
 - One failing instance must not fail the whole calendar. Turn its rejection or mapping error into empty data (or retained old data) plus an error that ends up in `services[*].error` (see `CalendarAggregator`).
-- Call upstream APIs with the internal URL. Anything sent to the browser uses the public URL, which `InstanceConfig` resolves by falling back to the internal one. Service status `url` is the public URL only, null when the URL is invalid.
+- Call upstream APIs with the internal URL. Entry links sent to the browser use the public URL, which `InstanceConfig` resolves by falling back to the internal one; entry `url` is null when the instance has no usable URL or slug.
 
 ## Upstream calls and cache
 
@@ -34,7 +34,8 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 ## API contract
 
 - The API sends a semantic `status`, never CSS classes.
-- `/api/calendar` service statuses include `fetchedAt` (ISO 8601 UTC, null without data) and `refreshing` (true while stale/error data is served during a background refresh). Compute status per request from cached records. `/api/config` keeps its old shape without these fields.
+- `/api/calendar` returns `month`, a flat `entries` list sorted by date/air time, and a flat `services` list covering every configured instance in configured order (disabled ones included). Entries cover 7 days before the 1st through 43 days after it in UTC.
+- Service statuses include `fetchedAt` (ISO 8601 UTC, null without data) and `refreshing` (true while stale/error data is served during a background refresh). Compute status per request from cached records.
 - `frontend/src/lib/api.ts` mirrors the PHP response by hand and nothing checks the match. When the shape changes, update it, `frontend/src/lib/demo-calendar.ts` and the README example in the same change.
 
 ## Add a route
@@ -44,7 +45,7 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 
 ## Add a media status
 
-1. Add the case and label in `Domain/MediaStatus.php`, and produce it in `RadarrMapper` or `SonarrMapper`.
-2. Add it to `MediaStatus` in `frontend/src/lib/api.ts` and to the labels in `demo-calendar.ts`.
+1. Add the case in `Domain/MediaStatus.php`, and produce it in `RadarrMapper` or `SonarrMapper`.
+2. Add it to `MediaStatus` in `frontend/src/lib/api.ts` and include it in the demo data in `demo-calendar.ts`.
 3. Map its colour in both `EntryBadge.svelte` and `AgendaView.svelte`.
 4. Add it to `STATUS_VALUES` in `frontend/src/lib/settings.ts` and to the status filter in `SettingsDropdown.svelte`.

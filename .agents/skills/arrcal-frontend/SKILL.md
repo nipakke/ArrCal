@@ -16,7 +16,8 @@ The API contract and the steps for adding a media status are in `arrcal-backend`
 ## Data
 
 - Load calendar data with `createQuery` in `CalendarDashboard.svelte`, and put every input of the request in the query key. Child components get data through props and do not fetch.
-- Read instance config through `getConfig()` in `src/lib/config.ts`, which loads it once.
+- The API returns flat entries plus a `services` list; instance labels and types come from `services` by `instanceId`. There is no `/api/config`.
+- Build the 42-cell grid only in `src/lib/grid.ts`.
 
 ## Demo mode
 

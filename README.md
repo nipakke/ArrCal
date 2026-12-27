@@ -52,10 +52,10 @@ Add Radarr and Sonarr as sibling services or point to existing instances.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `RADARR_URL` | — | Radarr instance URL for API calls (e.g. `http://radarr:7878`) |
-| `RADARR_PUBLIC_URL` | `RADARR_URL` | Public URL for clickable links; use when internal != external URL |
+| `RADARR_PUBLIC_URL` | `RADARR_URL` | Public URL for entry links; use when internal != external URL |
 | `RADARR_API_KEY` | — | Radarr API key |
 | `SONARR_URL` | — | Sonarr instance URL for API calls (e.g. `http://sonarr:8989`) |
-| `SONARR_PUBLIC_URL` | `SONARR_URL` | Public URL for clickable links; use when internal != external URL |
+| `SONARR_PUBLIC_URL` | `SONARR_URL` | Public URL for entry links; use when internal != external URL |
 | `SONARR_API_KEY` | — | Sonarr API key |
 | `CACHE_TTL` | `300` | Fresh cache TTL in seconds; older data is served while refreshing for at least 24 hours; `0` disables caching |
 | `RATE_LIMIT` | `120` | Max API requests per IP per window; `0` disables rate limiting |
@@ -86,7 +86,7 @@ In containerised or proxied setups, the URL ArrCal uses to reach the *arr API (e
 ```bash
 # Internal: ArrCal uses this for API calls
 RADARR_URL=http://radarr:7878
-# Public: sent to the frontend for clickable links
+# Public: used to build entry links
 RADARR_PUBLIC_URL=https://radarr.example.com
 ```
 
@@ -146,49 +146,55 @@ Open **http://localhost:5173** — Vite proxies `/api/*` to PHP.
 
 ```
 GET /api/calendar?month=2026-06
-GET /api/calendar?month=2026-06&tz=America%2FNew_York
 GET /api/calendar?month=2026-06&refresh=1
 ```
 
-The optional `month` query parameter is a `YYYY-MM` string, year 2020–2099 and month 01–12. Missing or empty means the current month. Any other value returns HTTP 400 with a JSON error body (`{"error": "..."}`), including the same CORS and content-type headers as other responses.
+The optional `month` query parameter is a `YYYY-MM` string, year 2020–2099 and month 01–12. Missing or empty means the current UTC month. Any other value returns HTTP 400 with a JSON error body (`{"error": "..."}`), including the same CORS and content-type headers as other responses.
 
-The optional `tz` query parameter is a URL-encoded IANA timezone name. It decides which calendar day an episode airs on and what the current month is when `month` is omitted; missing or invalid values fall back to `UTC`. Movie status does not depend on `tz` or today's date: a movie with a file is `downloaded`, a deleted movie is `error`, one Radarr reports as available is `missing`, and any other is `upcoming`. A movie can produce up to three entries, one per release type (`In Cinemas`, `Digital`, `Physical`).
+Returns a flat list of entries from all configured Radarr and Sonarr instances, sorted by date/air time, plus a service status for each configured instance. Entries cover 7 days before the 1st through 43 days after it, in UTC; the browser drops anything outside its grid and builds the grid itself. A movie's `date` is a plain calendar day. An episode carries `airDateUtc`, which the browser converts to its own timezone.
+
+Movie status does not depend on today's date: a movie with a file is `downloaded`, a deleted movie is `error`, one Radarr reports as available is `missing`, and any other is `upcoming`. A movie can produce up to three entries, one per release type (`cinema`, `digital`, `physical`).
 
 Set `refresh=1` to bypass fresh, stale and failure caches and wait for upstream data; it still joins an upstream request already in flight. Any value other than exactly `1` is ignored. When data older than `CACHE_TTL` is available (up to `max(24 hours, CACHE_TTL)` old), ArrCal returns it immediately and refreshes in the background. If a refresh fails, old data is returned together with the instance `error` and kept until a fetch succeeds; retries wait about 15 seconds. Without usable old data, the error is cached for about 15 seconds before upstream is tried again.
 
-Returns a 42-cell monthly calendar grid with entries from all configured Radarr and Sonarr instances, merged and sorted by date. Response shape:
+Response shape:
 
 ```json
 {
-  "calendarCells": [
+  "month": "2026-06",
+  "entries": [
     {
-      "date": "2026-06-07",
-      "day": 7,
-      "entries": [
-        {
-          "date": "2026-06-07",
-          "title": "Best Laid Plans",
-          "type": "episode",
-          "status": "missing",
-          "statusLabel": "Missing",
-          "serviceSource": "sonarr",
-          "monitored": true,
-          "url": "http://localhost:8989/series/the-white-lotus",
-          "metadata": { "seriesTitle": "The White Lotus", "seasonNumber": 3, "episodeNumber": 2, "airDateUtc": "2026-06-07T01:00:00Z" },
-          "instanceId": "sonarr-1",
-          "instanceLabel": null
-        }
-      ]
+      "id": "radarr-1:42:digital",
+      "type": "movie",
+      "instanceId": "radarr-1",
+      "status": "upcoming",
+      "url": "https://radarr.example/movie/example",
+      "title": "Example",
+      "date": "2026-06-12",
+      "releaseType": "digital",
+      "genres": ["Drama"]
+    },
+    {
+      "id": "sonarr-1:981",
+      "type": "episode",
+      "instanceId": "sonarr-1",
+      "status": "downloaded",
+      "url": null,
+      "title": "Pilot",
+      "seriesTitle": "Example Show",
+      "season": 1,
+      "episode": 1,
+      "airDateUtc": "2026-06-12T01:00:00Z"
     }
   ],
-  "services": {
-    "radarr": [{ "id": "radarr-1", "label": null, "enabled": true, "url": "http://localhost:7878", "error": null, "fetchedAt": "2026-06-07T12:00:00Z", "refreshing": false }],
-    "sonarr": [{ "id": "sonarr-1", "label": null, "enabled": true, "url": "http://localhost:8989", "error": null, "fetchedAt": "2026-06-07T12:00:00Z", "refreshing": false }]
-  }
+  "services": [
+    { "id": "radarr-1", "type": "radarr", "label": null, "enabled": true, "error": null, "fetchedAt": "2026-06-10T14:05:00Z", "refreshing": false },
+    { "id": "sonarr-1", "type": "sonarr", "label": null, "enabled": true, "error": null, "fetchedAt": "2026-06-10T14:05:00Z", "refreshing": false }
+  ]
 }
 ```
 
-Each `services` entry has `fetchedAt`, the ISO 8601 UTC time its cached data was fetched (or `null` when no data is available), and `refreshing`, which is `true` while stale data is being refreshed in the background. `GET /api/config` is unchanged and does not include these fields.
+`services` lists every configured instance in configured order (Radarr then Sonarr), including disabled instances. Each `services` entry has `fetchedAt`, the ISO 8601 UTC time its cached data was fetched (or `null` when no data is available), and `refreshing`, which is `true` while stale data is being refreshed in the background.
 
 Each entry has a semantic `status` field (`downloaded`, `missing`, `upcoming`, `error`) — **no CSS classes**. The frontend maps status to daisyUI badge styles.
 

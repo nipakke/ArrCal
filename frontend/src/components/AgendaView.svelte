@@ -1,18 +1,17 @@
 <script lang="ts">
-  import type { CalendarCell, CalendarEntry, InstanceStatus, MediaStatus } from '../lib/api.js';
+  import { RELEASE_TYPE_LABELS, type CalendarEntry, type MediaStatus, type ServiceStatus } from '../lib/api.js';
   import { addLocalDays } from '../lib/calendar.js';
-  import { sourceColor, sourceIndex } from '../lib/sourceColor.js';
+  import type { CalendarCell } from '../lib/grid.js';
+  import { findService, serviceColor } from '../lib/sourceColor.js';
 
   let {
     cells = [] as CalendarCell[],
     today,
-    radarrInstances = [] as InstanceStatus[],
-    sonarrInstances = [] as InstanceStatus[],
+    services = [] as ServiceStatus[],
   }: {
     cells?: CalendarCell[];
     today: string;
-    radarrInstances?: InstanceStatus[];
-    sonarrInstances?: InstanceStatus[];
+    services?: ServiceStatus[];
   } = $props();
 
   /** Days that have at least one entry, sorted chronologically. */
@@ -33,43 +32,36 @@
 
   function formatAirTime(entry: CalendarEntry): string | null {
     if (entry.type === 'episode') {
-      const airDate = entry.metadata?.airDateUtc;
-      if (airDate && typeof airDate === 'string') {
-        const d = new Date(airDate);
-        if (isNaN(d.getTime())) return null;
-        return d.toLocaleTimeString('en-US', {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true,
-        });
-      }
+      const d = new Date(entry.airDateUtc);
+      if (Number.isNaN(d.getTime())) return null;
+      return d.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      });
     }
     return null;
   }
 
   function episodeTag(entry: CalendarEntry): string | null {
-    if (
-      entry.type === 'episode' &&
-      entry.metadata?.seasonNumber != null &&
-      entry.metadata?.episodeNumber != null
-    ) {
-      return `${entry.metadata.seasonNumber}x${entry.metadata.episodeNumber}`;
+    if (entry.type === 'episode' && entry.season != null && entry.episode != null) {
+      return `${entry.season}x${entry.episode}`;
     }
     return null;
   }
 
-  function seriesTitle(entry: CalendarEntry): string | null {
-    if (entry.type === 'episode' && entry.metadata?.seriesTitle && typeof entry.metadata.seriesTitle === 'string') {
-      return entry.metadata.seriesTitle;
-    }
+  function seriesTitle(entry: CalendarEntry): string {
+    if (entry.type === 'episode') return entry.seriesTitle || entry.title;
     return entry.title;
   }
 
   function releaseType(entry: CalendarEntry): string | null {
-    if (entry.type === 'movie' && entry.metadata?.releaseType && typeof entry.metadata.releaseType === 'string') {
-      return entry.metadata.releaseType;
-    }
+    if (entry.type === 'movie') return RELEASE_TYPE_LABELS[entry.releaseType];
     return null;
+  }
+
+  function instanceLabel(entry: CalendarEntry): string | null {
+    return findService(services, entry.instanceId)?.label ?? null;
   }
 
   function borderClass(status: MediaStatus): string {
@@ -81,17 +73,12 @@
   }
 
   function bgClass(entry: CalendarEntry): string {
-    const instances = entry.serviceSource === 'sonarr' ? sonarrInstances : radarrInstances;
-    return sourceColor(entry.serviceSource, sourceIndex(instances, entry.instanceId), 'agenda');
-  }
-
-  function entryKey(entry: CalendarEntry): string {
-    return `${entry.instanceId ?? ''}|${entry.title}|${entry.type}|${entry.metadata?.seasonNumber ?? ''}|${entry.metadata?.episodeNumber ?? ''}|${entry.metadata?.releaseType ?? ''}`;
+    return serviceColor(services, entry.instanceId, 'agenda');
   }
 </script>
 
 <div class="divide-y divide-base-300">
-  {#each activeDays as day}
+  {#each activeDays as day (day.date)}
     {@const isToday = day.date === today}
     <section class="py-4 first:pt-0 last:pb-0 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : ''}">
       <!-- Date header -->
@@ -101,7 +88,7 @@
 
       <!-- Entries for this day -->
       <div class="space-y-1.5">
-        {#each day.entries as entry (entryKey(entry))}
+        {#each day.entries as entry (entry.id)}
           <a
             href={entry.url ?? '#'}
             target="_blank"
@@ -113,7 +100,7 @@
               <span class="text-base font-medium truncate block">
                 {seriesTitle(entry)}
               </span>
-              {#if entry.type === 'episode' && entry.title}
+              {#if entry.type === 'episode'}
                 <span class="text-sm opacity-70 truncate block">
                   {entry.title}
                 </span>
@@ -132,9 +119,9 @@
                   {releaseType(entry)}
                 </span>
               {/if}
-              {#if entry.instanceLabel}
+              {#if instanceLabel(entry)}
                 <span class="text-sm opacity-50">
-                  {entry.instanceLabel}
+                  {instanceLabel(entry)}
                 </span>
               {/if}
               {#if formatAirTime(entry)}

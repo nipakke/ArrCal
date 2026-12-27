@@ -1,6 +1,5 @@
 ---
 status: idea
-blocked-by: [flat-calendar-api]
 ---
 
 # Tag and genre filter

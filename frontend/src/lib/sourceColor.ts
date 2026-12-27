@@ -1,7 +1,8 @@
-type Source = 'sonarr' | 'radarr';
+import type { ServiceStatus, ServiceType } from './api.js';
+
 type Variant = 'legend' | 'badge' | 'agenda';
 
-const COLORS: Record<Source, Record<Variant, readonly string[]>> = {
+const COLORS: Record<ServiceType, Record<Variant, readonly string[]>> = {
   sonarr: {
     legend: [
       'border-l-blue-800',
@@ -24,16 +25,26 @@ const COLORS: Record<Source, Record<Variant, readonly string[]>> = {
   },
 };
 
-export function sourceColor(source: Source, index: number, variant: Variant): string {
+export function sourceColor(source: ServiceType, index: number, variant: Variant): string {
   const colors = COLORS[source][variant];
   return colors[index % colors.length];
 }
 
-export function sourceIndex(
-  instances: readonly { id: string }[],
-  instanceId: string | undefined,
-): number {
-  if (!instanceId) return 0;
-  const index = instances.findIndex((instance) => instance.id === instanceId);
-  return index === -1 ? 0 : index;
+export function findService(
+  services: readonly ServiceStatus[],
+  instanceId: string,
+): ServiceStatus | undefined {
+  return services.find((service) => service.id === instanceId);
+}
+
+export function serviceColor(
+  services: readonly ServiceStatus[],
+  instanceId: string,
+  variant: Variant,
+): string {
+  const service = findService(services, instanceId);
+  if (!service) return '';
+  const siblings = services.filter((candidate) => candidate.type === service.type);
+  const index = siblings.findIndex((candidate) => candidate.id === instanceId);
+  return sourceColor(service.type, index, variant);
 }

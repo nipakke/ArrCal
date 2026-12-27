@@ -3,8 +3,8 @@
   <header class="flex items-center justify-between mb-6 pt-4 pb-2">
     <h1 class="text-2xl font-bold">ArrCal</h1>
     <div class="flex items-center gap-4">
-      <!-- Service status (hidden when none configured) -->
-      {#if !noServices}
+      <!-- Service status (hidden until services are known) -->
+      {#if services !== null && services.length > 0}
         <div class="flex items-center gap-3 text-xs opacity-60">
           {#each sonarrInstances as inst}
             <span class="flex items-center gap-1">
@@ -92,18 +92,16 @@
     <!-- Calendar / Agenda (the agenda would claim "no entries" before data arrives) -->
     {#if settings.value.view === 'month'}
       <CalendarGrid
-        cells={filteredCells}
+        {cells}
         {today}
         {currentMonth}
-        {radarrInstances}
-        {sonarrInstances}
+        services={serviceList}
       />
     {:else if query.data}
       <AgendaView
-        cells={filteredCells}
+        {cells}
         {today}
-        {radarrInstances}
-        {sonarrInstances}
+        services={serviceList}
       />
     {/if}
 
@@ -151,13 +149,11 @@
   import { createQuery } from '@tanstack/svelte-query';
   import {
     fetchCalendar,
-    type CalendarCell,
     type CalendarEntry,
-    type CalendarResponse,
     type ServiceStatus,
   } from '../lib/api.js';
-  import { buildEmptyCalendarCells, formatLocalDate } from '../lib/calendar.js';
-  import { getConfig, type ArrConfig } from '../lib/config.js';
+  import { formatLocalDate } from '../lib/calendar.js';
+  import { buildCalendarGrid, type CalendarCell } from '../lib/grid.js';
   import {
     DEFAULT_SETTINGS,
     normalizeSettings,
@@ -178,23 +174,7 @@
   let selectedMonth = $state<string | null>(null);
   let currentMonth = $derived(selectedMonth ?? today.slice(0, 7));
 
-  let config: ArrConfig = $state({ radarr: [], sonarr: [] });
-  let configStatus = $state<'loading' | 'loaded' | 'error'>('loading');
   let settings = useLocalStorage<Settings>('arrcal:settings', DEFAULT_SETTINGS, normalizeSettings);
-
-  async function loadConfig() {
-    configStatus = 'loading';
-    try {
-      config = await getConfig();
-      configStatus = 'loaded';
-    } catch {
-      configStatus = 'error';
-    }
-  }
-
-  $effect(() => {
-    void loadConfig();
-  });
 
   function shiftMonth(base: string, delta: number): string {
     const [year, month] = base.split('-').map(Number);
@@ -205,40 +185,32 @@
   let prevMonth = $derived(shiftMonth(currentMonth, -1));
   let nextMonth = $derived(shiftMonth(currentMonth, +1));
 
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
   // Kept across months, so known instance errors stay visible while another month loads.
-  let lastServices = $state.raw<CalendarResponse['services'] | null>(null);
+  let lastServices = $state.raw<ServiceStatus[] | null>(null);
 
   const query = createQuery(() => ({
-    queryKey: ['calendar', currentMonth, tz] as const,
+    queryKey: ['calendar', currentMonth] as const,
     queryFn: async ({ queryKey, signal }) => {
-      const response = await fetchCalendar(queryKey[1], queryKey[2], signal);
+      const response = await fetchCalendar(queryKey[1], signal);
       lastServices = response.services;
       return response;
     },
     refetchInterval: ({ state }) => {
       const current = state.status === 'success' ? state.data?.services : undefined;
-      const refreshing = [...(current?.radarr ?? []), ...(current?.sonarr ?? [])].some((inst) => inst.refreshing);
+      const refreshing = (current ?? []).some((inst) => inst.refreshing);
       return refreshing ? 2_000 : 5 * 60 * 1000;
     },
   }));
 
   let services = $derived(query.data?.services ?? lastServices);
-
-  let radarrInstances = $derived<ServiceStatus[]>(
-    services?.radarr ??
-      config.radarr.map((instance) => ({ ...instance, fetchedAt: null, refreshing: false })),
-  );
-  let sonarrInstances = $derived<ServiceStatus[]>(
-    services?.sonarr ??
-      config.sonarr.map((instance) => ({ ...instance, fetchedAt: null, refreshing: false })),
-  );
+  let serviceList = $derived<ServiceStatus[]>(services ?? []);
+  let radarrInstances = $derived(serviceList.filter((instance) => instance.type === 'radarr'));
+  let sonarrInstances = $derived(serviceList.filter((instance) => instance.type === 'sonarr'));
 
   let errors = $derived<
     { id: string; label: string | null; error: string; fetchedAt: string | null }[]
   >(
-    [...radarrInstances, ...sonarrInstances]
+    serviceList
       .filter((inst): inst is ServiceStatus & { error: string } => inst.error !== null)
       .map((inst) => ({
         id: inst.id,
@@ -257,16 +229,13 @@
     return localDate === todayValue ? time : `${localDate} ${time}`;
   }
 
-  let noServices = $derived(
-    services !== null && services.radarr.length === 0 && services.sonarr.length === 0
-  );
+  let noServices = $derived(services !== null && services.length === 0);
 
   $effect(() => {
     const service = settings.value.service;
-    if (service === 'all') return;
+    if (service === 'all' || services === null) return;
 
-    if (services === null && configStatus !== 'loaded') return;
-    if (![...radarrInstances, ...sonarrInstances].some((instance) => instance.id === service)) {
+    if (!services.some((instance) => instance.id === service)) {
       settings.value = { ...settings.value, service: 'all' };
     }
   });
@@ -274,24 +243,20 @@
   let monthName = $derived(
     new Date(currentMonth + '-01T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
   );
-  let calendarData = $derived<CalendarCell[]>(
-    query.data?.calendarCells ?? buildEmptyCalendarCells(currentMonth)
-  );
 
   function entryMatchesFilter(e: CalendarEntry, f: { service: ServiceFilter; status: StatusFilter }): boolean {
-    if (f.service !== 'all' && e.instanceId !== f.service && e.serviceSource !== f.service) return false;
+    if (f.service !== 'all' && e.instanceId !== f.service) return false;
     if (f.status !== 'all' && e.status !== f.status) return false;
     return true;
   }
 
-  let filteredCells = $derived<CalendarCell[]>(
+  let entries = $derived(query.data?.entries ?? []);
+  let visibleEntries = $derived<CalendarEntry[]>(
     settings.value.service === 'all' && settings.value.status === 'all'
-      ? calendarData
-      : calendarData.map((cell) => ({
-          ...cell,
-          entries: cell.entries.filter((e) => entryMatchesFilter(e, settings.value)),
-        })),
+      ? entries
+      : entries.filter((e) => entryMatchesFilter(e, settings.value)),
   );
+  let cells = $derived<CalendarCell[]>(buildCalendarGrid(currentMonth, visibleEntries));
 
   function handleMonthChange(month: string) {
     selectedMonth = month === today.slice(0, 7) ? null : month;
@@ -302,7 +267,6 @@
   }
 
   function retry() {
-    if (configStatus === 'error') void loadConfig();
     void query.refetch();
   }
 </script>

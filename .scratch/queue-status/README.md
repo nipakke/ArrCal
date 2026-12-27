@@ -1,6 +1,5 @@
 ---
 status: idea
-blocked-by: [flat-calendar-api]
 ---
 
 # Real queue status

@@ -7,13 +7,13 @@ namespace ArrCal\Domain;
 final readonly class EpisodeRecord
 {
     public function __construct(
+        public int $id,
         public string $title,
-        public bool $monitored,
         public bool $hasFile,
         public string $airDateUtc,
-        public mixed $seriesTitle,
-        public mixed $seriesSlug,
-        public mixed $seasonNumber,
-        public mixed $episodeNumber,
+        public ?string $seriesTitle,
+        public ?string $seriesSlug,
+        public ?int $seasonNumber,
+        public ?int $episodeNumber,
     ) {}
 }

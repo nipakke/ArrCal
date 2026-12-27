@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace ArrCal\Service;
 
 use ArrCal\Domain\ArrInstance;
-use ArrCal\Domain\CalendarEntry;
+use ArrCal\Domain\EpisodeEntry;
+use ArrCal\Domain\MovieEntry;
 
 interface ArrMapper
 {
@@ -17,13 +18,12 @@ interface ArrMapper
 
     /**
      * @param  array<int, mixed>  $records
-     * @return list<CalendarEntry>
+     * @return list<MovieEntry|EpisodeEntry>
      */
     public function toEntries(
         array $records,
         ArrInstance $instance,
-        \DateTimeImmutable $gridStart,
-        \DateTimeImmutable $gridEnd,
-        \DateTimeZone $timezone,
+        \DateTimeImmutable $rangeStart,
+        \DateTimeImmutable $rangeEnd,
     ): array;
 }
