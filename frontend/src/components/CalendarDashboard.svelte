@@ -208,13 +208,13 @@
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   // Kept across months, so known instance errors stay visible while another month loads.
-  let services = $state.raw<CalendarResponse['services'] | null>(null);
+  let lastServices = $state.raw<CalendarResponse['services'] | null>(null);
 
   const query = createQuery(() => ({
     queryKey: ['calendar', currentMonth, tz] as const,
     queryFn: async ({ queryKey, signal }) => {
       const response = await fetchCalendar(queryKey[1], queryKey[2], signal);
-      services = response.services;
+      lastServices = response.services;
       return response;
     },
     refetchInterval: ({ state }) => {
@@ -223,6 +223,8 @@
       return refreshing ? 2_000 : 5 * 60 * 1000;
     },
   }));
+
+  let services = $derived(query.data?.services ?? lastServices);
 
   let radarrInstances = $derived<ServiceStatus[]>(
     services?.radarr ??
@@ -242,7 +244,7 @@
         id: inst.id,
         label: inst.label,
         error: inst.error,
-        fetchedAt: inst.fetchedAt,
+        fetchedAt: query.data ? inst.fetchedAt : null,
       })),
   );
 

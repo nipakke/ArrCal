@@ -191,7 +191,14 @@ final class CalendarSource
         );
 
         if ($this->cache->getTtl() > 0) {
-            $this->failures[$key] = ['at' => $this->now(), 'error' => $message];
+            $now = $this->now();
+            $this->failures = \array_filter(
+                $this->failures,
+                fn (array $failure, string $failedKey): bool => $now - $failure['at'] < self::FAILURE_RETRY_SECONDS
+                    || $this->cache->has($failedKey),
+                ARRAY_FILTER_USE_BOTH,
+            );
+            $this->failures[$key] = ['at' => $now, 'error' => $message];
         }
 
         return ['records' => null, 'error' => $message, 'fetchedAt' => null];

@@ -40,6 +40,12 @@ final class CacheStore
         return $this->defaultTtl;
     }
 
+    /** Does not count as a use for the eviction order. */
+    public function has(string $key): bool
+    {
+        return isset($this->entries[$key]);
+    }
+
     public function get(string $key): mixed
     {
         if ($this->defaultTtl <= 0) {

@@ -25,10 +25,6 @@ final class ArrClient
         \DateTimeImmutable $start,
         \DateTimeImmutable $end,
     ): PromiseInterface {
-        if (! $instance->isEnabled()) {
-            return \React\Promise\resolve([]);
-        }
-
         $service = $instance->type->serviceName();
         $utc = new \DateTimeZone('UTC');
         $url = \sprintf(

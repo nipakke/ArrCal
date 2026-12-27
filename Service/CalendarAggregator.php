@@ -11,10 +11,9 @@ use React\Promise\PromiseInterface;
 /**
  * Core orchestrator that unifies Radarr and Sonarr calendar data.
  *
- * Accepts ArrInstance values to support multi-instance setups (e.g. HD + 4K
- * Radarr, Main + Anime Sonarr). Each instance is fetched independently with
- * per-instance cache keys. Entries are tagged with instanceId and
- * instanceLabel for frontend filtering.
+ * Takes one CalendarSource per instance to support multi-instance setups
+ * (e.g. HD + 4K Radarr, Main + Anime Sonarr). Entries are tagged with
+ * instanceId and instanceLabel for frontend filtering.
  *
  * Gracefully degrades: if one instance fails, entries from the others are
  * still returned. If all fail, an empty result is provided.
