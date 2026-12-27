@@ -3,7 +3,6 @@ Posters, download status and a faster, more reliable calendar.
 ## Before you update
 
 - **No reverse proxy?** Set `TRUST_PROXY=0`. The default is now `auto`, which trusts forwarding headers from local and Cloudflare addresses.
-- **Using the API in scripts?** `/api/calendar` has a new response, see [API changes](#api-changes). If you only use the web page, nothing changes for you.
 
 ## New
 
