@@ -8,7 +8,7 @@ Posters, download status and a faster, more reliable calendar.
 
 - **Posters** in the agenda and month view. They are loaded through ArrCal, so your API key stays on the server. You can turn them off in the settings.
 - **Queued and downloading** statuses, taken from the Radarr and Sonarr queue.
-- **Refresh button** that also shows how old the data is.
+- **Refresh button**, and the time of the last update below the month name.
 - **Month in the URL**, so you can bookmark or share it.
 - **Week start** setting, and dates in your browser's format.
 - **Status icons** next to the colours, and a line marking today in the agenda.
