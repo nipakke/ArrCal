@@ -71,13 +71,25 @@
           </svg>
         {/if}
       </button>
-      <SettingsDropdown {settings} {radarrInstances} {sonarrInstances} onchange={onSettingsChange} />
+      <SettingsDropdown
+        {settings}
+        {radarrInstances}
+        {sonarrInstances}
+        {genre}
+        {tag}
+        {genres}
+        {tags}
+        {onGenreChange}
+        {onTagChange}
+        onchange={onSettingsChange}
+      />
     </div>
   </div>
 </nav>
 
 <script lang="ts">
   import type { ServiceStatus } from '../lib/api.js';
+  import { ALL_FILTER } from '../lib/filters.js';
   import type { Settings } from '../lib/settings.js';
   import SettingsDropdown from './SettingsDropdown.svelte';
 
@@ -93,6 +105,12 @@
     canNext = true,
     updatedAtLabel = null,
     refreshing = false,
+    genre = ALL_FILTER,
+    tag = ALL_FILTER,
+    genres = [],
+    tags = [],
+    onGenreChange,
+    onTagChange,
     onMonthChange,
     onRefresh,
     onSettingsChange,
@@ -108,6 +126,12 @@
     canNext?: boolean;
     updatedAtLabel?: string | null;
     refreshing?: boolean;
+    genre?: string;
+    tag?: string;
+    genres?: string[];
+    tags?: string[];
+    onGenreChange: (value: string) => void;
+    onTagChange: (value: string) => void;
     onMonthChange: (month: string) => void;
     onRefresh: () => void;
     onSettingsChange: (patch: Partial<Settings>) => void;

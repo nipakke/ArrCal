@@ -46,6 +46,8 @@ const GENRES = [
   'Adventure',
 ] as const;
 
+const TAGS = ['Favorites', 'Watchlist', '4K', 'Classic', 'New Release'] as const;
+
 const STATUS_POOL: MediaStatus[] = ['downloaded', 'downloading', 'queued', 'upcoming', 'missing'];
 
 const DEMO_SERVICES = [
@@ -76,6 +78,12 @@ function createRng(seed: number): () => number {
 
 function pick<T>(arr: readonly T[], rng: () => number): T {
   return arr[Math.floor(rng() * arr.length)];
+}
+
+function pickTags(rng: () => number): string[] {
+  const first = pick(TAGS, rng);
+  const second = pick(TAGS, rng);
+  return first === second ? [first] : [first, second];
 }
 
 function formatDate(y: number, m: number, d: number): string {
@@ -125,6 +133,7 @@ export function generateDemoCalendar(month: string): CalendarResponse {
         date,
         releaseType,
         genres: [pick(GENRES, rng)],
+        tags: pickTags(rng),
       });
     } else {
       const inst = pick(seriesInstances, rng);
@@ -142,6 +151,8 @@ export function generateDemoCalendar(month: string): CalendarResponse {
         episode,
         // Midday UTC keeps the show on the same day in most timezones.
         airDateUtc: `${date}T12:00:00Z`,
+        genres: [pick(GENRES, rng)],
+        tags: pickTags(rng),
       });
     }
   }

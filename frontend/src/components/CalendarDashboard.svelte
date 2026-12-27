@@ -2,12 +2,12 @@
 
 <div class="min-h-screen flex flex-col px-4 md:px-8 max-w-7xl mx-auto">
   <!-- Header -->
-  <header class="flex items-center justify-between mb-6 pt-4 pb-2">
+  <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mb-6 pt-4 pb-2">
     <h1 class="text-2xl font-bold">ArrCal</h1>
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-4 min-w-0">
       <!-- Service status (hidden until services are known) -->
       {#if services !== null && services.length > 0}
-        <div class="flex items-center gap-3 text-xs opacity-60">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs opacity-60">
           {#each sonarrInstances as inst}
             <span class="flex items-center gap-1">
               <span
@@ -46,6 +46,12 @@
     {updatedAtLabel}
     refreshing={refreshBusy}
     onRefresh={refresh}
+    {genre}
+    {tag}
+    genres={filterOptions.genres}
+    tags={filterOptions.tags}
+    onGenreChange={(value) => (genre = value)}
+    onTagChange={(value) => (tag = value)}
     onMonthChange={handleMonthChange}
     onSettingsChange={handleSettingsChange}
   />
@@ -97,7 +103,12 @@
     </div>
   {:else}
     <!-- Calendar / Agenda (the agenda would claim "no entries" before data arrives) -->
-    {#if effectiveSettings.view === 'month'}
+    {#if query.data && entries.length > 0 && visibleEntries.length === 0 && hasActiveFilters(filters)}
+      <div class="flex flex-col items-center justify-center py-16 text-center gap-3" role="status">
+        <p class="text-sm opacity-60">No entries match your filters</p>
+        <button type="button" class="btn btn-sm" onclick={clearFilters}>Clear filters</button>
+      </div>
+    {:else if effectiveSettings.view === 'month'}
       <CalendarGrid
         {cells}
         {today}
@@ -168,6 +179,13 @@
     formatFetchedAt,
     formatMonth,
   } from '../lib/display.js';
+  import {
+    ALL_FILTER,
+    collectFilterOptions,
+    filterEntries,
+    hasActiveFilters,
+    type EntryFilters,
+  } from '../lib/filters.js';
   import { buildCalendarGrid, type CalendarCell } from '../lib/grid.js';
   import {
     SETTINGS_KEY,
@@ -233,6 +251,9 @@
   });
 
   let weekStart = $derived(resolveWeekStart(effectiveSettings.weekStart));
+
+  let genre = $state(ALL_FILTER);
+  let tag = $state(ALL_FILTER);
 
   // Remember services from the last rendered query result so errors stay visible while another month loads.
   let lastServices = $state.raw<ServiceStatus[] | null>(null);
@@ -353,24 +374,26 @@
 
   let monthName = $derived(formatMonth(currentMonth));
 
-  function entryMatchesFilter(
-    e: CalendarEntry,
-    f: { service: Settings['service']; status: Settings['status'] },
-  ): boolean {
-    if (f.service !== 'all' && e.instanceId !== f.service) return false;
-    if (f.status !== 'all' && e.status !== f.status) return false;
-    return true;
-  }
-
   let entries = $derived(query.data?.entries ?? []);
-  let visibleEntries = $derived<CalendarEntry[]>(
-    effectiveSettings.service === 'all' && effectiveSettings.status === 'all'
-      ? entries
-      : entries.filter((e) => entryMatchesFilter(e, effectiveSettings)),
-  );
+  let filterOptions = $derived(collectFilterOptions(entries));
+  let filters = $derived<EntryFilters>({
+    service: effectiveSettings.service,
+    status: effectiveSettings.status,
+    genre,
+    tag,
+  });
+  let visibleEntries = $derived<CalendarEntry[]>(filterEntries(entries, filters));
   let cells = $derived<CalendarCell[]>(
     buildCalendarGrid(currentMonth, visibleEntries, weekStart),
   );
+
+  function clearFilters() {
+    genre = ALL_FILTER;
+    tag = ALL_FILTER;
+    if (effectiveSettings.service !== ALL_FILTER || effectiveSettings.status !== ALL_FILTER) {
+      handleSettingsChange({ service: ALL_FILTER, status: ALL_FILTER });
+    }
+  }
 
   function syncUrlState() {
     const month = readMonthFromUrl(window.location.search);
