@@ -57,10 +57,27 @@ Add Radarr and Sonarr as sibling services or point to existing instances.
 | `SONARR_URL` | — | Sonarr instance URL for API calls (e.g. `http://sonarr:8989`) |
 | `SONARR_PUBLIC_URL` | `SONARR_URL` | Public URL for clickable links; use when internal != external URL |
 | `SONARR_API_KEY` | — | Sonarr API key |
-| `CACHE_TTL` | `300` | Server-side cache TTL in seconds |
+| `CACHE_TTL` | `300` | Server-side cache TTL in seconds; `0` disables caching |
+| `RATE_LIMIT` | `120` | Max API requests per IP per window; `0` disables rate limiting |
+| `RATE_LIMIT_WINDOW` | `60` | Rate-limit window in seconds; `0` is treated as `1` |
 | `APP_ENV` | `production` | `local` for dev mode |
 | `PORT` | `80` | HTTP server port (`8080` for local dev) |
-| `TRUST_PROXY` | `disabled` | Proxy trust mode (`auto`, `1`, `cloudflare`, `traefik`) |
+| `TRUST_PROXY` | `auto` | Proxy trust mode: `0`, `1`, `auto`, `cloudflare`, `traefik` |
+| `PROXY_IP_HEADER` | `X-Forwarded-For` | Client IP header used by `1`, `auto` and `traefik` |
+
+### Rate limiting and proxy trust
+
+Only `/api/*` requests are rate limited. Setting `RATE_LIMIT=0` disables rate limiting.
+
+`TRUST_PROXY` modes:
+
+- `auto` (default): trust forwarding headers only when the connection comes from a local/private or Cloudflare proxy; walk the chain from the right, skipping known proxies.
+- `0`: never trust forwarding headers; use the connection address.
+- `1`: use the rightmost forwarding header value.
+- `cloudflare`: trust `CF-Connecting-IP` only when the connection comes from a Cloudflare address.
+- `traefik`: trust forwarding headers only when the connection comes from a local/private address.
+
+Set `TRUST_PROXY=0` when there is no proxy. With the default `auto`, a LAN client connecting directly can fake the forwarding header and choose its own rate-limit bucket.
 
 ### Public vs Private URLs
 
@@ -132,7 +149,9 @@ GET /api/calendar?month=2026-06
 GET /api/calendar?month=2026-06&tz=America%2FNew_York
 ```
 
-The optional `tz` query parameter is a URL-encoded IANA timezone name. It decides which calendar day an episode airs on and what "today" is for movie status; missing or invalid values fall back to `UTC`. A movie can produce up to three entries, one per release type (`In Cinemas`, `Digital`, `Physical`).
+The optional `month` query parameter is a `YYYY-MM` string, year 2020–2099 and month 01–12. Missing or empty means the current month. Any other value returns HTTP 400 with a JSON error body (`{"error": "..."}`), including the same CORS and content-type headers as other responses.
+
+The optional `tz` query parameter is a URL-encoded IANA timezone name. It decides which calendar day an episode airs on and what the current month is when `month` is omitted; missing or invalid values fall back to `UTC`. Movie status does not depend on `tz` or today's date: a movie with a file is `downloaded`, a deleted movie is `error`, one Radarr reports as available is `missing`, and any other is `upcoming`. A movie can produce up to three entries, one per release type (`In Cinemas`, `Digital`, `Physical`).
 
 Returns a 42-cell monthly calendar grid with entries from all configured Radarr and Sonarr instances, merged and sorted by date. Response shape:
 
@@ -166,7 +185,7 @@ Returns a 42-cell monthly calendar grid with entries from all configured Radarr 
 }
 ```
 
-Each entry has a semantic `status` field (`downloaded`, `missing`, `upcoming`, `unmonitored`, `error`, `queued`) — **no CSS classes**. The frontend maps status to daisyUI badge styles.
+Each entry has a semantic `status` field (`downloaded`, `missing`, `upcoming`, `error`) — **no CSS classes**. The frontend maps status to daisyUI badge styles.
 
 ---
 

@@ -32,7 +32,7 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 
 ## Add a route
 
-1. Register it in `ServerKernel`; it then gets rate limiting.
+1. Register it in `ServerKernel`. Routes under `/api/` get rate limiting; other paths do not.
 2. Set `Access-Control-Allow-Origin` on every response it returns, errors included. No middleware adds it.
 
 ## Add a media status

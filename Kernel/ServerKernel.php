@@ -245,22 +245,27 @@ final class ServerKernel
         // ── HTTP server with middleware ─────────────────────────────
 
         $http = new HttpServer(function (ServerRequestInterface $request) use ($dispatcher, $configScript) {
+            $path = $request->getUri()->getPath();
+
             // ── Rate limiting ───────────────────────────────────────
-            $clientIp = $this->ipResolver->resolve($request);
+            if (str_starts_with($path, '/api/') && $this->rateLimiter->isEnabled()) {
+                $clientIp = $this->ipResolver->resolve($request);
 
-            if (! $this->rateLimiter->isAllowed($clientIp)) {
-                $retryAfter = $this->rateLimiter->getRetryAfterSeconds($clientIp);
+                if (! $this->rateLimiter->isAllowed($clientIp)) {
+                    $retryAfter = $this->rateLimiter->getRetryAfterSeconds($clientIp);
 
-                return new Response(429, [
-                    'Content-Type' => 'text/plain',
-                    'Retry-After' => (string) $retryAfter,
-                ], 'Too Many Requests');
+                    return new Response(429, [
+                        'Content-Type' => 'application/json',
+                        'Access-Control-Allow-Origin' => '*',
+                        'Retry-After' => (string) $retryAfter,
+                    ], \json_encode(['error' => 'Too many requests'], JSON_THROW_ON_ERROR));
+                }
             }
 
             // ── Routing ─────────────────────────────────────────────
             $routeInfo = $dispatcher->dispatch(
                 $request->getMethod(),
-                $request->getUri()->getPath(),
+                $path,
             );
 
             if ($routeInfo[0] === FastRoute\Dispatcher::FOUND) {
@@ -268,7 +273,7 @@ final class ServerKernel
             }
 
             // ── SPA root ────────────────────────────────────────────
-            if ($request->getMethod() === 'GET' && $request->getUri()->getPath() === '/') {
+            if ($request->getMethod() === 'GET' && $path === '/') {
                 $spaFile = $this->publicDir.'/index.html';
 
                 if (file_exists($spaFile)) {
@@ -286,7 +291,7 @@ final class ServerKernel
 
             // ── Static file fallback ────────────────────────────────
             if ($request->getMethod() === 'GET') {
-                $staticResponse = $this->serveStatic($request->getUri()->getPath());
+                $staticResponse = $this->serveStatic($path);
 
                 if ($staticResponse !== null) {
                     return $staticResponse;

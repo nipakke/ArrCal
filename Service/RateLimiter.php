@@ -12,13 +12,15 @@ namespace ArrCal\Service;
  * requests are throttled to RATE_LIMIT per RATE_LIMIT_WINDOW seconds.
  *
  * Configured via env vars:
- *  - RATE_LIMIT        : max requests per window (default: 120)
+ *  - RATE_LIMIT        : max requests per window (default: 120, 0 disables)
  *  - RATE_LIMIT_WINDOW : window duration in seconds (default: 60)
  *
  * Stale buckets are pruned periodically to prevent memory growth.
  */
 final class RateLimiter
 {
+    private readonly bool $enabled;
+
     private readonly int $maxTokens;
 
     private readonly float $refillRate;
@@ -33,13 +35,29 @@ final class RateLimiter
     /**
      * Create a new rate limiter.
      *
-     * Defaults to 60 requests per 60 seconds (1 req/s sustained, 60 burst).
+     * Defaults to 120 requests per 60 seconds (2 req/s sustained, 120 burst).
      */
     public function __construct()
     {
-        $this->maxTokens = max(1, (int) (getenv('RATE_LIMIT') ?: 120));
-        $this->windowSeconds = max(1, (int) (getenv('RATE_LIMIT_WINDOW') ?: 60));
-        $this->refillRate = $this->maxTokens / $this->windowSeconds;
+        // Leading digits only: the .env loader keeps inline comments in the value.
+        $limit = preg_match('/^\s*(\d+)/', (string) getenv('RATE_LIMIT'), $matches) === 1
+            ? (int) $matches[1]
+            : 120;
+
+        $rawWindow = getenv('RATE_LIMIT_WINDOW');
+        $window = $rawWindow === false || trim($rawWindow) === ''
+            ? 60
+            : (int) trim($rawWindow);
+
+        $this->enabled = $limit > 0;
+        $this->maxTokens = $limit;
+        $this->windowSeconds = max(1, $window);
+        $this->refillRate = $this->enabled ? $this->maxTokens / $this->windowSeconds : 0.0;
+    }
+
+    public function isEnabled(): bool
+    {
+        return $this->enabled;
     }
 
     /**
@@ -49,6 +67,10 @@ final class RateLimiter
      */
     public function isAllowed(string $ip): bool
     {
+        if (! $this->enabled) {
+            return true;
+        }
+
         $this->pruneIfNeeded();
 
         if (! isset($this->buckets[$ip])) {
@@ -74,6 +96,7 @@ final class RateLimiter
         if ($newTokens < 1.0) {
             // Not enough tokens — rate limited
             $bucket['tokens'] = $newTokens;
+            $bucket['lastRefill'] = $now;
 
             return false;
         }
@@ -92,7 +115,7 @@ final class RateLimiter
      */
     public function getRetryAfterSeconds(string $ip): int
     {
-        if (! isset($this->buckets[$ip])) {
+        if (! $this->enabled || ! isset($this->buckets[$ip])) {
             return 0;
         }
 

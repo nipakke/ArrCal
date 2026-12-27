@@ -11,17 +11,18 @@ use Psr\Http\Message\ServerRequestInterface;
  *
  * Supports five operating modes via the TRUST_PROXY env var:
  *
- *  - "0" | ""     : Never trust proxies — use REMOTE_ADDR directly.
- *  - "1"          : Always trust — read from PROXY_IP_HEADER (default X-Forwarded-For).
- *  - "auto"       : Auto-detect — trust when REMOTE_ADDR is a private IP
- *                   (Docker/Traefik/LAN) or a known Cloudflare IP.
- *  - "cloudflare" : Validate REMOTE_ADDR is a Cloudflare IP before trusting
- *                   the CF-Connecting-IP header.
- *  - "traefik"    : Trust X-Forwarded-For only when REMOTE_ADDR is on a
- *                   Docker/local network.
+ *  - "auto" (default): trust forwarding headers only when REMOTE_ADDR is a
+ *                      local/private or Cloudflare proxy; walk the header from
+ *                      the right, skipping known proxies.
+ *  - "0" | "disabled": never trust proxies — use REMOTE_ADDR directly.
+ *  - "1"              : use the rightmost value of PROXY_IP_HEADER.
+ *  - "cloudflare"     : validate REMOTE_ADDR is a Cloudflare IP before trusting
+ *                       the CF-Connecting-IP header.
+ *  - "traefik"        : trust PROXY_IP_HEADER only when REMOTE_ADDR is on a
+ *                       Docker/local network.
  *
- * PROXY_IP_HEADER env var overrides the header name used to extract the
- * real IP (default: "X-Forwarded-For").
+ * Unknown modes behave like "0". PROXY_IP_HEADER overrides the header name used
+ * for the forwarded chain (default: "X-Forwarded-For").
  */
 final class IpResolver
 {
@@ -31,6 +32,12 @@ final class IpResolver
         ['172.16.0.0', '172.31.255.255'],
         ['192.168.0.0', '192.168.255.255'],
         ['127.0.0.0', '127.255.255.255'],
+    ];
+
+    /** @var list<string> IPv6 private / loopback CIDR blocks */
+    private const PRIVATE_CIDRS_V6 = [
+        '::1/128',
+        'fc00::/7',
     ];
 
     /** Cloudflare IPv4 CIDRs (source: https://api.cloudflare.com/client/v4/ips). */
@@ -69,10 +76,14 @@ final class IpResolver
 
     public function __construct()
     {
-        $mode = strtolower(trim(getenv('TRUST_PROXY') ?: ''));
-        $this->mode = $mode === '' ? '0' : $mode;
+        $rawMode = getenv('TRUST_PROXY');
+        $mode = $rawMode === false ? '' : strtolower(trim($rawMode));
+        $this->mode = $mode === '' ? 'auto' : $mode;
 
-        $this->proxyHeader = trim(getenv('PROXY_IP_HEADER') ?: 'X-Forwarded-For');
+        $rawHeader = getenv('PROXY_IP_HEADER');
+        $this->proxyHeader = $rawHeader === false || trim($rawHeader) === ''
+            ? 'X-Forwarded-For'
+            : trim($rawHeader);
     }
 
     /**
@@ -100,37 +111,34 @@ final class IpResolver
     }
 
     /**
-     * Always trust the configured proxy header.
+     * Always trust the configured proxy header, using its rightmost value.
      */
     private function fromProxy(ServerRequestInterface $request): string
     {
-        $ip = $this->leftmostForwarded($request);
+        $entries = $this->headerEntries($request, $this->proxyHeader);
+        $remote = $this->remoteAddr($request);
 
-        return $ip !== '' ? $ip : $this->remoteAddr($request);
+        if ($entries === []) {
+            return $remote;
+        }
+
+        $candidate = $this->normalizeIp($entries[count($entries) - 1]);
+
+        return $candidate ?? $remote;
     }
 
     /**
-     * Auto-detect: trust proxy when REMOTE_ADDR is private, Docker, or Cloudflare.
+     * Auto-detect: trust a private, Docker, or Cloudflare peer's forwarding chain.
      */
     private function fromAuto(ServerRequestInterface $request): string
     {
         $remote = $this->remoteAddr($request);
 
-        if ($this->isPrivateIp($remote) || $this->isCloudflareIp($remote)) {
-            // If Cloudflare, prefer their proprietary header
-            if ($this->isCloudflareIp($remote)) {
-                $cf = $this->firstHeader($request, 'CF-Connecting-IP');
-                if ($cf !== '') {
-                    return $cf;
-                }
-            }
-
-            $ip = $this->leftmostForwarded($request);
-
-            return $ip !== '' ? $ip : $remote;
+        if (! $this->isPrivateIp($remote) && ! $this->isCloudflareIp($remote)) {
+            return $remote;
         }
 
-        return $remote;
+        return $this->fromChain($request, $remote);
     }
 
     /**
@@ -142,85 +150,178 @@ final class IpResolver
         $remote = $this->remoteAddr($request);
 
         if (! $this->isCloudflareIp($remote)) {
-            // Not coming from Cloudflare — don't trust the header
             return $remote;
         }
 
-        $cf = $this->firstHeader($request, 'CF-Connecting-IP');
+        $cf = $this->normalizeIp(implode(',', $request->getHeader('CF-Connecting-IP')));
 
-        return $cf !== '' ? $cf : $remote;
+        return $cf ?? $remote;
     }
 
     /**
-     * Trust X-Forwarded-For only when REMOTE_ADDR is on a Docker/local network.
+     * Trust the forwarding chain only when REMOTE_ADDR is on a Docker/local network.
      */
     private function fromTraefik(ServerRequestInterface $request): string
     {
         $remote = $this->remoteAddr($request);
 
-        if ($this->isPrivateIp($remote)) {
-            $ip = $this->leftmostForwarded($request);
-
-            return $ip !== '' ? $ip : $remote;
+        if (! $this->isPrivateIp($remote)) {
+            return $remote;
         }
 
-        return $remote;
+        return $this->fromChain($request, $remote);
     }
 
     // ── Private helpers ────────────────────────────────────────────
 
     /**
-     * Extract the leftmost IP from the X-Forwarded-For chain.
-     *
-     * X-Forwarded-For format: "client, proxy1, proxy2"
-     * The leftmost value is the originating client IP.
+     * Walk a forwarded chain from the right, skipping known proxy addresses.
      */
-    private function leftmostForwarded(ServerRequestInterface $request): string
+    private function fromChain(ServerRequestInterface $request, string $remote): string
     {
-        $header = $this->firstHeader($request, $this->proxyHeader);
-        if ($header === '') {
-            return '';
+        $entries = $this->headerEntries($request, $this->proxyHeader);
+
+        if ($entries === []) {
+            return $remote;
         }
 
-        $parts = explode(',', $header);
+        $rightmost = null;
 
-        return trim($parts[0]);
+        for ($i = count($entries) - 1; $i >= 0; $i--) {
+            $ip = $this->normalizeIp($entries[$i]);
+
+            if ($ip === null) {
+                return $remote;
+            }
+
+            $rightmost ??= $ip;
+
+            if ($this->isPrivateIp($ip) || $this->isCloudflareIp($ip)) {
+                continue;
+            }
+
+            return $ip;
+        }
+
+        return $rightmost;
     }
 
     /**
-     * Get the REMOTE_ADDR server parameter.
+     * Split all header lines in order into trimmed comma-separated entries.
+     *
+     * @return list<string>
+     */
+    private function headerEntries(ServerRequestInterface $request, string $name): array
+    {
+        $entries = [];
+
+        foreach ($request->getHeader($name) as $line) {
+            foreach (explode(',', $line) as $entry) {
+                $entries[] = trim($entry);
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * Validate and normalise an IP address. Brackets around IPv6 are accepted,
+     * as are IPv4-mapped IPv6 addresses, which are returned as IPv4.
+     */
+    private function normalizeIp(string $raw): ?string
+    {
+        $value = trim($raw);
+
+        if ($value === '') {
+            return null;
+        }
+
+        if (str_starts_with($value, '[')) {
+            $end = strpos($value, ']');
+
+            if ($end === false) {
+                return null;
+            }
+
+            $rest = substr($value, $end + 1);
+
+            if ($rest !== '' && (! str_starts_with($rest, ':') || ! ctype_digit(substr($rest, 1)))) {
+                return null;
+            }
+
+            $value = substr($value, 1, $end - 1);
+        }
+
+        if (filter_var($value, FILTER_VALIDATE_IP) === false) {
+            return null;
+        }
+
+        $packed = @inet_pton($value);
+
+        if ($packed === false) {
+            return null;
+        }
+
+        if (strlen($packed) === 16
+            && substr($packed, 0, 10) === str_repeat("\0", 10)
+            && ord($packed[10]) === 0xFF
+            && ord($packed[11]) === 0xFF) {
+            $v4 = inet_ntop(substr($packed, 12, 4));
+
+            return $v4 === false ? null : $v4;
+        }
+
+        $normalized = inet_ntop($packed);
+
+        return $normalized === false ? null : $normalized;
+    }
+
+    /**
+     * Get the normalised REMOTE_ADDR server parameter.
      */
     private function remoteAddr(ServerRequestInterface $request): string
     {
         $params = $request->getServerParams();
+        $raw = isset($params['REMOTE_ADDR']) ? (string) $params['REMOTE_ADDR'] : '';
 
-        return isset($params['REMOTE_ADDR']) ? (string) $params['REMOTE_ADDR'] : '127.0.0.1';
-    }
-
-    /**
-     * Get the first value of a request header, or empty string.
-     */
-    private function firstHeader(ServerRequestInterface $request, string $name): string
-    {
-        $values = $request->getHeader($name);
-
-        return count($values) > 0 ? $values[0] : '';
+        return $this->normalizeIp($raw) ?? '127.0.0.1';
     }
 
     // ── IP range checks ────────────────────────────────────────────
 
     /**
-     * Check whether an IPv4 address falls within private / loopback ranges.
+     * Check whether an IP address falls within private / loopback ranges.
      */
     private function isPrivateIp(string $ip): bool
     {
-        $packed = ip2long($ip);
+        $packed = @inet_pton($ip);
+
         if ($packed === false) {
             return false;
         }
 
-        foreach (self::PRIVATE_RANGES_V4 as [$start, $end]) {
-            if ($this->inV4Range($packed, $start, $end)) {
+        if (strlen($packed) === 4) {
+            $long = ip2long($ip);
+
+            if ($long === false) {
+                return false;
+            }
+
+            foreach (self::PRIVATE_RANGES_V4 as [$start, $end]) {
+                if ($this->inV4Range($long, $start, $end)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (strlen($packed) !== 16) {
+            return false;
+        }
+
+        foreach (self::PRIVATE_CIDRS_V6 as $cidr) {
+            if ($this->inV6Cidr($packed, $cidr)) {
                 return true;
             }
         }
@@ -235,11 +336,21 @@ final class IpResolver
      */
     private function isCloudflareIp(string $ip): bool
     {
-        // Try IPv4 first
-        $packed = ip2long($ip);
-        if ($packed !== false) {
+        $packed = @inet_pton($ip);
+
+        if ($packed === false) {
+            return false;
+        }
+
+        if (strlen($packed) === 4) {
+            $long = ip2long($ip);
+
+            if ($long === false) {
+                return false;
+            }
+
             foreach (self::CLOUDFLARE_CIDRS_V4 as $cidr) {
-                if ($this->inV4Cidr($packed, $cidr)) {
+                if ($this->inV4Cidr($long, $cidr)) {
                     return true;
                 }
             }
@@ -247,14 +358,12 @@ final class IpResolver
             return false;
         }
 
-        // Try IPv6
-        $bin = @inet_pton($ip);
-        if ($bin === false || strlen($bin) !== 16) {
+        if (strlen($packed) !== 16) {
             return false;
         }
 
         foreach (self::CLOUDFLARE_CIDRS_V6 as $cidr) {
-            if ($this->inV6Cidr($bin, $cidr)) {
+            if ($this->inV6Cidr($packed, $cidr)) {
                 return true;
             }
         }

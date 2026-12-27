@@ -27,7 +27,7 @@ COPY --from=frontend-build /app/public /app/public
 ARG APP_VERSION=dev
 ENV APP_ENV=production \
     PORT=80 \
-    RATE_LIMIT=60 \
+    RATE_LIMIT=120 \
     RATE_LIMIT_WINDOW=60 \
     APP_VERSION=$APP_VERSION
 
