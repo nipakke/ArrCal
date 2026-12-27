@@ -22,3 +22,4 @@ The API contract and the steps for adding a media status are in `arrcal-backend`
 
 - Load demo code only by dynamic import behind `import.meta.env.VITE_DEMO`, so production builds drop it.
 - Demo data depends only on the requested month: no `Math.random`, no network calls.
+- Invent every movie and series title. Check that no real film or show has the name.

@@ -10,3 +10,5 @@ alwaysApply: true
 - After PHP changes run `composer lint` (Pint, parallel-lint, PHPStan). Fix style with `composer format`.
 - After frontend changes run `pnpm --filter arrcal-frontend check`. Also run `pnpm build:frontend` when build config or dependencies change.
 - There is no test runner. Do not add one or write tests unless asked.
+- Work lands on `main` through PRs with short descriptions. Only squash merging is enabled, so start each branch from updated `main`.
+- Changing `version` in `package.json` on `main` publishes a release. Change it only when the user asks for a release.
