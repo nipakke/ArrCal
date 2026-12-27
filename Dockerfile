@@ -3,8 +3,8 @@
 # =========================================================================
 # STAGE 1: FRONTEND BUILD (Node.js + pnpm)
 # =========================================================================
-FROM node:22-alpine AS frontend-build
-RUN corepack enable && corepack prepare pnpm@latest --activate
+FROM node:26-alpine AS frontend-build
+RUN npm install -g pnpm@12
 WORKDIR /app
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
 COPY frontend/package.json frontend/
@@ -14,9 +14,9 @@ RUN pnpm --filter arrcal-frontend build
 RUN mkdir -p /app/public && cp -r frontend/dist/* /app/public/
 
 # =========================================================================
-# STAGE 2: PRODUCTION RUNTIME (PHP 8.5 CLI Alpine)
+# STAGE 2: PRODUCTION RUNTIME (PHP 8.6 CLI Alpine)
 # =========================================================================
-FROM php:8.5-cli-alpine
+FROM php:8.6-cli-alpine
 
 # OPcache is built-in to PHP CLI images — enabled via docker/php.ini
 
