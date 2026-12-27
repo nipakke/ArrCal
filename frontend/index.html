@@ -3,6 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Runs before first paint so a saved light theme does not flash dark. Mirrors CalendarDashboard.svelte. -->
+    <script>
+      try {
+        const { theme } = JSON.parse(localStorage.getItem('arrcal:settings')) ?? {};
+        if (theme === 'light' || (theme === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      } catch {}
+    </script>
     <title>ArrCal</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>

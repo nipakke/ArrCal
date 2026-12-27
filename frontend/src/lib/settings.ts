@@ -9,6 +9,9 @@ export type StatusFilter = (typeof STATUS_VALUES)[number];
 export const WEEK_START_VALUES = ['auto', 'sunday', 'monday'] as const;
 export type WeekStartSetting = (typeof WEEK_START_VALUES)[number];
 
+export const THEME_VALUES = ['dark', 'light', 'system'] as const;
+export type ThemeSetting = (typeof THEME_VALUES)[number];
+
 export type ServiceFilter = 'all' | (string & {});
 
 export interface Settings {
@@ -16,6 +19,7 @@ export interface Settings {
   service: ServiceFilter;
   status: StatusFilter;
   weekStart: WeekStartSetting;
+  theme: ThemeSetting;
 }
 
 function allowed<T extends string>(value: unknown, values: readonly T[]): T | undefined {
@@ -31,6 +35,7 @@ export function normalizeSavedSettings(raw: unknown): Partial<Settings> {
   const view = allowed(source.view, VIEW_VALUES);
   const status = allowed(source.status, STATUS_VALUES);
   const weekStart = allowed(source.weekStart, WEEK_START_VALUES);
+  const theme = allowed(source.theme, THEME_VALUES);
   return {
     ...(view !== undefined ? { view } : {}),
     ...(typeof source.service === 'string' && source.service.length > 0
@@ -38,5 +43,6 @@ export function normalizeSavedSettings(raw: unknown): Partial<Settings> {
       : {}),
     ...(status !== undefined ? { status } : {}),
     ...(weekStart !== undefined ? { weekStart } : {}),
+    ...(theme !== undefined ? { theme } : {}),
   };
 }

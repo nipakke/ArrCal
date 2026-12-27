@@ -17,3 +17,4 @@ Everything lands on `main` in squash-merged PRs, then the user bumps `version` i
 - The image is also built for `linux/arm64`, has a health check on `/healthz`, and stops at once instead of after 10 seconds.
 - Frontend: the month is in the URL, a refresh button with the time of the data, status icons, a week start setting, local date formats, agenda by default on small screens, a line marking today in the agenda, and a font served by ArrCal itself.
 - Entries show `queued` and `downloading`, taken from the Radarr and Sonarr queue.
+- A tag filter and a light or system theme in the settings panel. API entries carry `tags`.
