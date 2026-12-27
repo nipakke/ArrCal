@@ -30,6 +30,9 @@ final class CalendarApiHandler
         private readonly CalendarAggregator $aggregator,
     ) {}
 
+    /**
+     * @return PromiseInterface<Response>
+     */
     public function __invoke(ServerRequestInterface $request): PromiseInterface
     {
         $params = $request->getQueryParams();
@@ -79,13 +82,16 @@ final class CalendarApiHandler
         );
     }
 
+    /**
+     * @param  array<string, mixed>  $result
+     */
     private function jsonResponse(array $result): Response
     {
         $body = \json_encode($result, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         return new Response(
             200,
-            ['Content-Type' => 'application/json', 'Access-Control-Allow-Origin' => '*'],
+            ['Content-Type' => 'application/json'],
             $body,
         );
     }
@@ -94,7 +100,7 @@ final class CalendarApiHandler
     {
         return new Response(
             400,
-            ['Content-Type' => 'application/json', 'Access-Control-Allow-Origin' => '*'],
+            ['Content-Type' => 'application/json'],
             \json_encode(['error' => $error], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
         );
     }
@@ -108,7 +114,7 @@ final class CalendarApiHandler
 
         return new Response(
             500,
-            ['Content-Type' => 'application/json', 'Access-Control-Allow-Origin' => '*'],
+            ['Content-Type' => 'application/json'],
             $body,
         );
     }

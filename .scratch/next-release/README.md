@@ -1,6 +1,6 @@
 ---
 status: idea
-blocked-by: [frontend-polish, queue-status, docker-ci-cleanup]
+blocked-by: [frontend-polish, queue-status]
 ---
 
 # Next 1.x release
@@ -14,3 +14,5 @@ Everything lands on `main` in squash-merged PRs, then the user bumps `version` i
 - `TRUST_PROXY` now defaults to `auto`. Set `TRUST_PROXY=0` when there is no proxy.
 - Data older than `CACHE_TTL` is shown at once and refreshed in the background, and stays visible with an error when an instance is down.
 - `CACHE_TTL=0` disables the cache and `RATE_LIMIT=0` disables the limiter.
+- The API no longer sends `Access-Control-Allow-Origin`, so other websites cannot read it from a browser.
+- The image is also built for `linux/arm64`, has a health check on `/healthz`, and stops at once instead of after 10 seconds.
