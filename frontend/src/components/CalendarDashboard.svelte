@@ -44,7 +44,7 @@
     canPrev={prevMonth >= MONTH_MIN}
     canNext={nextMonth <= MONTH_MAX}
     {updatedAtLabel}
-    refreshing={manualRefreshing}
+    refreshing={refreshBusy}
     onRefresh={refresh}
     onMonthChange={handleMonthChange}
     onSettingsChange={handleSettingsChange}
@@ -153,10 +153,12 @@
     useQueryClient,
     type QueryFunctionContext,
   } from '@tanstack/svelte-query';
+  import { MediaQuery } from 'svelte/reactivity';
   import { ApiError, createCalendarRequester } from '../lib/calendarRequest.js';
   import {
     fetchCalendar,
     type CalendarEntry,
+    type CalendarResponse,
     type ServiceStatus,
   } from '../lib/api.js';
   import { resolveWeekStart } from '../lib/calendar.js';
@@ -214,19 +216,7 @@
   let prevMonth = $derived(shiftMonth(currentMonth, -1));
   let nextMonth = $derived(shiftMonth(currentMonth, +1));
 
-  let smallScreen = $state(
-    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches,
-  );
-
-  $effect(() => {
-    const media = window.matchMedia('(max-width: 767px)');
-    smallScreen = media.matches;
-    const handleChange = (event: MediaQueryListEvent) => {
-      smallScreen = event.matches;
-    };
-    media.addEventListener('change', handleChange);
-    return () => media.removeEventListener('change', handleChange);
-  });
+  const smallScreen = new MediaQuery('max-width: 767px');
 
   let storedSettings = useLocalStorage<Partial<Settings>>(
     SETTINGS_KEY,
@@ -235,7 +225,7 @@
   );
 
   let effectiveSettings = $derived<Settings>({
-    view: storedSettings.value.view ?? (smallScreen ? 'agenda' : 'month'),
+    view: storedSettings.value.view ?? (smallScreen.current ? 'agenda' : 'month'),
     service: storedSettings.value.service ?? 'all',
     status: storedSettings.value.status ?? 'all',
     weekStart: storedSettings.value.weekStart ?? 'auto',
@@ -266,6 +256,10 @@
       if (manual) pendingManualMonth = null;
       const refresh = pendingRefresh === month;
       if (refresh) pendingRefresh = null;
+      if (!manual && !requester.canAutoRefetch()) {
+        const cached = queryClient.getQueryData<CalendarResponse>(['calendar', month]);
+        if (cached) return cached;
+      }
       return requester.request(month, signal, { manual, refresh });
     },
     staleTime: STALE_TIME,
@@ -289,15 +283,18 @@
 
   $effect(() => () => requester.dispose());
 
+  let refreshBusy = $derived(manualRefreshing || query.isLoading);
   let services = $derived(query.data?.services ?? lastServices);
   let serviceList = $derived<ServiceStatus[]>(services ?? []);
   let radarrInstances = $derived(serviceList.filter((instance) => instance.type === 'radarr'));
   let sonarrInstances = $derived(serviceList.filter((instance) => instance.type === 'sonarr'));
 
   let oldestFetchedAt = $derived.by(() => {
+    const data = query.data;
+    if (!data || data.month !== currentMonth) return null;
     let oldest: string | null = null;
     let oldestTime = Infinity;
-    for (const inst of services ?? []) {
+    for (const inst of data.services) {
       if (!inst.fetchedAt) continue;
       const time = Date.parse(inst.fetchedAt);
       if (Number.isNaN(time) || time >= oldestTime) continue;
@@ -313,8 +310,7 @@
     const error = query.error;
     if (!error) return null;
     if (error instanceof ApiError && error.status === 429) {
-      const wait = error.retryAfter ?? 60;
-      return `Too many requests. Automatic requests are paused for ${wait} seconds; use Retry or Refresh to try again now.`;
+      return 'Too many requests. Try again in a moment.';
     }
     return error instanceof Error ? error.message : 'Failed to load calendar';
   });
@@ -347,11 +343,7 @@
   });
 
   $effect(() => {
-    if (
-      selectedMonth === null &&
-      currentMonth &&
-      readMonthFromUrl(window.location.search) !== null
-    ) {
+    if (selectedMonth === null && readMonthFromUrl(window.location.search) !== null) {
       writeMonthToUrl(null, 'replace');
     }
   });
@@ -379,7 +371,12 @@
 
   function syncUrlState() {
     const month = readMonthFromUrl(window.location.search);
-    selectedMonth = month === null || month === today.slice(0, 7) ? null : month;
+    if (month !== null && month === today.slice(0, 7)) {
+      selectedMonth = null;
+      writeMonthToUrl(null, 'replace');
+      return;
+    }
+    selectedMonth = month;
   }
 
   function handleGlobalKeydown(event: KeyboardEvent) {
@@ -409,7 +406,7 @@
 
     const index = VIEW_VALUES.indexOf(effectiveSettings.view);
     const nextView = VIEW_VALUES[(index + 1) % VIEW_VALUES.length];
-    handleSettingsChange({ ...effectiveSettings, view: nextView });
+    handleSettingsChange({ view: nextView });
     event.preventDefault();
   }
 
@@ -420,21 +417,13 @@
     writeMonthToUrl(followingToday ? null : month, 'push');
   }
 
-  function handleSettingsChange(next: Settings) {
-    const saved: Partial<Settings> = {};
-
-    if (next.view !== effectiveSettings.view) saved.view = next.view;
-    if (next.service !== effectiveSettings.service) saved.service = next.service;
-    if (next.status !== effectiveSettings.status) saved.status = next.status;
-    if (next.weekStart !== effectiveSettings.weekStart) saved.weekStart = next.weekStart;
-
-    if (Object.keys(saved).length > 0) {
-      storedSettings.value = { ...storedSettings.value, ...saved };
-    }
+  function handleSettingsChange(patch: Partial<Settings>) {
+    if (Object.keys(patch).length === 0) return;
+    storedSettings.value = { ...storedSettings.value, ...patch };
   }
 
   async function refresh() {
-    if (manualRefreshing) return;
+    if (refreshBusy) return;
     manualRefreshing = true;
     const month = currentMonth;
     pendingRefresh = month;

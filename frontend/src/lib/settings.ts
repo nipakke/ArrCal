@@ -18,13 +18,6 @@ export interface Settings {
   weekStart: WeekStartSetting;
 }
 
-export const DEFAULT_SETTINGS: Settings = {
-  view: 'month',
-  service: 'all',
-  status: 'all',
-  weekStart: 'auto',
-};
-
 function allowed<T extends string>(value: unknown, values: readonly T[]): T | undefined {
   return typeof value === 'string' && (values as readonly string[]).includes(value)
     ? (value as T)

@@ -17,7 +17,7 @@
 export function useLocalStorage<T>(
   key: string,
   defaultValue: T,
-  normalize?: (raw: unknown, fallback: T) => T,
+  normalize?: (raw: unknown) => T,
 ): { value: T } {
   function read(): T {
     try {
@@ -25,7 +25,7 @@ export function useLocalStorage<T>(
       const raw = localStorage.getItem(key);
       if (raw === null) return defaultValue;
       const parsed: unknown = JSON.parse(raw);
-      return normalize ? normalize(parsed, defaultValue) : (parsed as T);
+      return normalize ? normalize(parsed) : (parsed as T);
     } catch {
       return defaultValue;
     }

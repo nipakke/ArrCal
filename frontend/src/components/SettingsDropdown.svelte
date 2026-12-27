@@ -1,19 +1,19 @@
 <svelte:window onclick={handleClick} onkeydown={handleKeydown} />
 
-<details class="dropdown dropdown-end" bind:this={container}>
+<details class="dropdown dropdown-end min-w-0" bind:this={container}>
   <summary
     bind:this={trigger}
-    class="btn btn-sm {active() ? 'btn-active' : ''} list-none [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    class="btn btn-sm {active() ? 'btn-active' : ''} min-w-0 max-w-full list-none [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
   >
-    {label()}
-    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-1 opacity-50" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    <span class="truncate">{label()}</span>
+    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-1 shrink-0 opacity-50" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
   </summary>
 
-  <div class="dropdown-content menu bg-base-200 rounded-box z-30 w-52 p-2 shadow mt-1 flex flex-col gap-1">
+  <div class="dropdown-content bg-base-200 rounded-box z-30 w-52 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-15rem)] overflow-y-auto overscroll-contain p-2 shadow mt-1 flex flex-col gap-1">
     <fieldset class="flex flex-col gap-0.5">
       <legend class="text-xs font-semibold uppercase opacity-40 px-2 pt-1 pb-0.5">View</legend>
       {#each views as v}
-        <label class="flex items-center gap-2 w-full text-sm px-3 py-1.5 rounded hover:bg-base-300 transition-colors cursor-pointer">
+        <label class="flex items-center gap-2 w-full text-sm max-md:text-base max-md:min-h-11 px-3 py-1.5 rounded hover:bg-base-300 transition-colors cursor-pointer">
           <input
             type="radio"
             class="radio radio-xs radio-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -30,7 +30,7 @@
     <fieldset class="flex flex-col gap-0.5 border-t border-base-300 pt-1 mt-1">
       <legend class="text-xs font-semibold uppercase opacity-40 px-2 pt-1 pb-0.5">Source</legend>
       {#each serviceOptions as s}
-        <label class="flex items-center gap-2 w-full text-sm px-3 py-1.5 rounded hover:bg-base-300 transition-colors cursor-pointer">
+        <label class="flex items-center gap-2 w-full text-sm max-md:text-base max-md:min-h-11 px-3 py-1.5 rounded hover:bg-base-300 transition-colors cursor-pointer">
           <input
             type="radio"
             class="radio radio-xs radio-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -47,7 +47,7 @@
     <fieldset class="flex flex-col gap-0.5 border-t border-base-300 pt-1 mt-1">
       <legend class="text-xs font-semibold uppercase opacity-40 px-2 pt-1 pb-0.5">Status</legend>
       {#each statusOptions as st}
-        <label class="flex items-center gap-2 w-full text-sm px-3 py-1.5 rounded hover:bg-base-300 transition-colors cursor-pointer">
+        <label class="flex items-center gap-2 w-full text-sm max-md:text-base max-md:min-h-11 px-3 py-1.5 rounded hover:bg-base-300 transition-colors cursor-pointer">
           <input
             type="radio"
             class="radio radio-xs radio-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -64,7 +64,7 @@
     <fieldset class="flex flex-col gap-0.5 border-t border-base-300 pt-1 mt-1">
       <legend class="text-xs font-semibold uppercase opacity-40 px-2 pt-1 pb-0.5">Week start</legend>
       {#each weekStarts as w}
-        <label class="flex items-center gap-2 w-full text-sm px-3 py-1.5 rounded hover:bg-base-300 transition-colors cursor-pointer">
+        <label class="flex items-center gap-2 w-full text-sm max-md:text-base max-md:min-h-11 px-3 py-1.5 rounded hover:bg-base-300 transition-colors cursor-pointer">
           <input
             type="radio"
             class="radio radio-xs radio-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -84,7 +84,6 @@
   import type { ServiceStatus } from '../lib/api.js';
   import { STATUS_DISPLAY } from '../lib/display.js';
   import {
-    DEFAULT_SETTINGS,
     STATUS_VALUES,
     type ServiceFilter,
     type Settings,
@@ -97,15 +96,15 @@
   let trigger: HTMLElement;
 
   let {
-    settings = DEFAULT_SETTINGS,
+    settings,
     radarrInstances = [] as ServiceStatus[],
     sonarrInstances = [] as ServiceStatus[],
     onchange,
   }: {
-    settings?: Settings;
+    settings: Settings;
     radarrInstances?: ServiceStatus[];
     sonarrInstances?: ServiceStatus[];
-    onchange?: (s: Settings) => void;
+    onchange?: (patch: Partial<Settings>) => void;
   } = $props();
 
   function label(): string {
@@ -128,7 +127,7 @@
   }
 
   function select(partial: Partial<Settings>) {
-    onchange?.({ ...settings, ...partial });
+    onchange?.(partial);
   }
 
   function handleClick(e: MouseEvent) {

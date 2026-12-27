@@ -19,15 +19,14 @@ export function readMonthFromUrl(search: string): string | null {
  * Write the month query parameter on the current document URL, keeping any
  * base path (such as the demo's `/ArrCal/`) and unrelated parameters.
  */
-export function writeMonthToUrl(month: string | null, mode: 'push' | 'replace'): boolean {
+export function writeMonthToUrl(month: string | null, mode: 'push' | 'replace'): void {
   const original = window.location.href;
   const url = new URL(original);
   if (month === null) url.searchParams.delete('month');
   else url.searchParams.set('month', month);
-  if (url.href === original) return false;
+  if (url.href === original) return;
 
   const next = `${url.pathname}${url.search}${url.hash}`;
   if (mode === 'push') history.pushState(null, '', next);
   else history.replaceState(null, '', next);
-  return true;
 }

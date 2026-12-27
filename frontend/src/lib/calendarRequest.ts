@@ -72,8 +72,7 @@ export function createCalendarRequester(
   return {
     async request(month, signal, options) {
       if (!options.manual && Date.now() < rateLimitedUntil) {
-        const wait = Math.ceil((rateLimitedUntil - Date.now()) / 1000);
-        throw new ApiError('Too many requests', 429, wait);
+        throw new ApiError('Too many requests', 429);
       }
       try {
         return await fetcher(month, { signal, refresh: options.refresh });
