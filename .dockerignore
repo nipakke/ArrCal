@@ -49,6 +49,7 @@ release.md
 
 # Development
 .tmp/
+.data/
 .agents/
 
 # Git

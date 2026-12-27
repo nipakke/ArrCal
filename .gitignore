@@ -28,11 +28,10 @@ package-lock.json
 .phpunit.result.cache
 
 # Docker dev data
-/docker/radarr/
-/docker/radarr-4k/
-/docker/sonarr/
-/docker/sonarr-anime/
-/docker/media/*
+/.data/*
+!/.data/media/
+/.data/media/*/*
+!/.data/media/*/.gitkeep
 
 # Docker Slim artifacts
 slim.report.json
