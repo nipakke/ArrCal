@@ -167,7 +167,7 @@ final class ServerKernel
 
         // ── Services ────────────────────────────────────────────────
 
-        $browser = new Browser($loop);
+        $browser = (new Browser($loop))->withTimeout(10.0);
 
         $instanceConfig = new InstanceConfig;
 
