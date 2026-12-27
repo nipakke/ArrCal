@@ -61,23 +61,6 @@
       {/each}
     </fieldset>
 
-    {#if tags.length > 0 || tag !== ALL_FILTER}
-      <fieldset class="flex flex-col gap-0.5 border-t border-base-300 pt-1 mt-1">
-        <legend class="text-xs font-semibold uppercase opacity-40 px-2 pt-1 pb-0.5">Tag</legend>
-        <select
-          class="select select-sm w-full text-sm"
-          aria-label="Tag"
-          value={tag}
-          onchange={(e) => onTagChange?.(e.currentTarget.value)}
-        >
-          <option value={ALL_FILTER}>All tags</option>
-          {#each tagChoices as option (option)}
-            <option value={option}>{option}</option>
-          {/each}
-        </select>
-      </fieldset>
-    {/if}
-
     <fieldset class="flex flex-col gap-0.5 border-t border-base-300 pt-1 mt-1">
       <legend class="text-xs font-semibold uppercase opacity-40 px-2 pt-1 pb-0.5">Week start</legend>
       {#each weekStarts as w}
@@ -100,7 +83,6 @@
 <script lang="ts">
   import type { ServiceStatus } from '../lib/api.js';
   import { STATUS_DISPLAY } from '../lib/display.js';
-  import { ALL_FILTER, withSelectedOption } from '../lib/filters.js';
   import {
     STATUS_VALUES,
     type ServiceFilter,
@@ -117,21 +99,13 @@
     settings,
     radarrInstances = [] as ServiceStatus[],
     sonarrInstances = [] as ServiceStatus[],
-    tag = ALL_FILTER,
-    tags = [] as string[],
-    onTagChange,
     onchange,
   }: {
     settings: Settings;
     radarrInstances?: ServiceStatus[];
     sonarrInstances?: ServiceStatus[];
-    tag?: string;
-    tags?: string[];
-    onTagChange?: (value: string) => void;
     onchange?: (patch: Partial<Settings>) => void;
   } = $props();
-
-  let tagChoices = $derived(withSelectedOption(tags, tag));
 
   function label(): string {
     const parts: string[] = [settings.view === 'month' ? 'Month' : 'Agenda'];
@@ -145,17 +119,11 @@
     if (settings.status !== 'all') {
       parts.push(STATUS_DISPLAY[settings.status].label);
     }
-
-    if (tag !== ALL_FILTER) parts.push(tag);
     return parts.join(' · ');
   }
 
   function active(): boolean {
-    return (
-      settings.service !== 'all' ||
-      settings.status !== 'all' ||
-      tag !== ALL_FILTER
-    );
+    return settings.service !== 'all' || settings.status !== 'all';
   }
 
   function select(partial: Partial<Settings>) {

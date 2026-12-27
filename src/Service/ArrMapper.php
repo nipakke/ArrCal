@@ -27,7 +27,6 @@ interface ArrMapper
     /**
      * @param  array<int, mixed>  $records
      * @param  array<int, MediaStatus>  $queueStatuses
-     * @param  array<int, string>  $tagLabels
      * @return list<MovieEntry|EpisodeEntry>
      */
     public function toEntries(
@@ -36,6 +35,5 @@ interface ArrMapper
         \DateTimeImmutable $rangeStart,
         \DateTimeImmutable $rangeEnd,
         array $queueStatuses = [],
-        array $tagLabels = [],
     ): array;
 }

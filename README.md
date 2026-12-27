@@ -158,8 +158,6 @@ Returns a flat list of entries from all configured Radarr and Sonarr instances, 
 
 Movie status does not depend on today's date: a movie with a file is `downloaded`, a deleted movie is `error`, one Radarr reports as available is `missing`, and any other is `upcoming`; queue statuses (`downloading`, `queued`) take precedence over `missing` and `upcoming`. An episode with a file is `downloaded`, an unqueued future episode is `upcoming`, and an unqueued past one is `missing`. A movie can produce up to three entries, one per release type (`cinema`, `digital`, `physical`).
 
-`tags` lists the labels of the movie, or of the series for an episode. Labels are cached for `CACHE_TTL`; a slow or failing tag request leaves tags out but never fails the calendar.
-
 Queue statuses are matched by movie or episode id and normally at most about 30 seconds old, or up to 5 minutes while the queue is slow or failing. An entry with a file stays `downloaded`; otherwise `downloading` (actively downloading, waiting for import or importing) wins over `queued` (queued, paused, delayed, download-client unavailable or warning). Failed, ignored, imported and unknown records do not change the calendar status. A failing or slow queue never hides or fails the calendar and adds no service `error`; when a queued item disappears, cached calendar data refreshes in the background with `refreshing: true`.
 
 Set `refresh=1` to bypass fresh, stale and failure caches and wait for upstream data; it still joins an upstream request already in flight. Any value other than exactly `1` is ignored. When data older than `CACHE_TTL` is available (up to `max(24 hours, CACHE_TTL)` old), ArrCal returns it immediately and refreshes in the background. If a refresh fails, old data is returned together with the instance `error` and kept until a fetch succeeds; retries wait about 15 seconds. Without usable old data, the error is cached for about 15 seconds before upstream is tried again. `CACHE_TTL=0` disables caching.
@@ -179,8 +177,7 @@ Response shape:
       "title": "Example",
       "date": "2026-06-12",
       "releaseType": "digital",
-      "genres": ["Drama"],
-      "tags": ["Favorites"]
+      "genres": ["Drama"]
     },
     {
       "id": "sonarr-1:981",
@@ -192,8 +189,7 @@ Response shape:
       "seriesTitle": "Example Show",
       "season": 1,
       "episode": 1,
-      "airDateUtc": "2026-06-12T01:00:00Z",
-      "tags": ["Rewatch"]
+      "airDateUtc": "2026-06-12T01:00:00Z"
     }
   ],
   "services": [

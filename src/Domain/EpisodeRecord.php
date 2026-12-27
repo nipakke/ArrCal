@@ -6,9 +6,6 @@ namespace ArrCal\Domain;
 
 final readonly class EpisodeRecord
 {
-    /**
-     * @param  list<int>  $tags
-     */
     public function __construct(
         public int $id,
         public string $title,
@@ -18,6 +15,5 @@ final readonly class EpisodeRecord
         public ?string $seriesSlug,
         public ?int $seasonNumber,
         public ?int $episodeNumber,
-        public array $tags,
     ) {}
 }

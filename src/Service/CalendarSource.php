@@ -15,7 +15,6 @@ use React\Promise\PromiseInterface;
  * @phpstan-type CachedEntry array{records: array<int, mixed>, fetchedAt: int}
  * @phpstan-type SourceResult array{records: array<int, mixed>, fetchedAt: int|null, error: string|null, refreshing: bool}
  * @phpstan-type QueueResult array{records: list<QueueRecord>, departed: bool}
- * @phpstan-type TagLabels array<int, string>
  */
 final class CalendarSource
 {
@@ -174,64 +173,6 @@ final class CalendarSource
     }
 
     /**
-     * @return PromiseInterface<TagLabels>
-     */
-    public function fetchTags(bool $refresh = false): PromiseInterface
-    {
-        $key = $this->tagCacheKey();
-
-        if ($refresh) {
-            return $this->awaitTagOutcome($key);
-        }
-
-        $now = $this->now();
-        $entry = $this->getCachedEntry($key, $now);
-        $failure = $this->failures[$key] ?? null;
-
-        if ($failure !== null) {
-            if ($entry === null) {
-                if ($now - $failure['at'] < self::FAILURE_RETRY_SECONDS) {
-                    return \React\Promise\resolve([]);
-                }
-
-                return $this->awaitTagOutcome($key);
-            }
-
-            if ($now - $failure['at'] >= self::FAILURE_RETRY_SECONDS && ! isset($this->inFlight[$key])) {
-                $this->startTagFetch($key);
-            }
-
-            return \React\Promise\resolve($this->tagLabels($entry['records']));
-        }
-
-        if ($entry !== null) {
-            if ($now - $entry['fetchedAt'] < $this->cache->getTtl()) {
-                return \React\Promise\resolve($this->tagLabels($entry['records']));
-            }
-
-            if (! isset($this->inFlight[$key])) {
-                $this->startTagFetch($key);
-            }
-
-            return \React\Promise\resolve($this->tagLabels($entry['records']));
-        }
-
-        return $this->awaitTagOutcome($key);
-    }
-
-    /**
-     * Last cached tag labels, capped at the same retention as cached tags.
-     *
-     * @return TagLabels
-     */
-    public function getLastKnownTagLabels(): array
-    {
-        $entry = $this->getCachedEntry($this->tagCacheKey(), $this->now());
-
-        return $entry === null ? [] : $this->tagLabels($entry['records']);
-    }
-
-    /**
      * Start a background calendar refresh for this range if a queue departure
      * marked its cached data stale. Returns whether the caller should report
      * the instance as refreshing.
@@ -310,35 +251,6 @@ final class CalendarSource
                 'departed' => false,
             ];
         });
-    }
-
-    /**
-     * @return PromiseInterface<TagLabels>
-     */
-    private function awaitTagOutcome(string $key): PromiseInterface
-    {
-        $outcome = $this->inFlight[$key] ?? $this->startTagFetch($key);
-
-        return $this->shield($outcome)->then(function (array $result): array {
-            if ($result['error'] === null) {
-                return $this->tagLabels($result['records'] ?? []);
-            }
-
-            return $this->getLastKnownTagLabels();
-        });
-    }
-
-    /**
-     * @return PromiseInterface<FetchOutcome>
-     */
-    private function startTagFetch(string $key): PromiseInterface
-    {
-        return $this->startFetch(
-            $key,
-            fn (): PromiseInterface => $this->client->fetchTags($this->instance)
-                ->then(fn (array $raw): array => RecordFields::tagLabels($raw)),
-            'tag error',
-        );
     }
 
     /**
@@ -567,23 +479,6 @@ final class CalendarSource
         return \max(self::STALE_SECONDS, $this->cache->getTtl());
     }
 
-    /**
-     * @param  array<int, mixed>  $records
-     * @return TagLabels
-     */
-    private function tagLabels(array $records): array
-    {
-        $labels = [];
-
-        foreach ($records as $id => $label) {
-            if (\is_string($label)) {
-                $labels[$id] = $label;
-            }
-        }
-
-        return $labels;
-    }
-
     private function queueFreshSeconds(): int
     {
         return \min(self::QUEUE_TTL_SECONDS, $this->cache->getTtl());
@@ -607,11 +502,6 @@ final class CalendarSource
     private function queueCacheKey(): string
     {
         return $this->instance->type->value.':'.$this->instance->id.':queue';
-    }
-
-    private function tagCacheKey(): string
-    {
-        return $this->instance->type->value.':'.$this->instance->id.':tags';
     }
 
     /**

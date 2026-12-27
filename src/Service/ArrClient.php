@@ -48,14 +48,6 @@ final class ArrClient
     /**
      * @return PromiseInterface<array<int, mixed>>
      */
-    public function fetchTags(ArrInstance $instance): PromiseInterface
-    {
-        return $this->getJson($instance, \sprintf('%s/api/v3/tag', $instance->url));
-    }
-
-    /**
-     * @return PromiseInterface<array<int, mixed>>
-     */
     private function getJson(ArrInstance $instance, string $url): PromiseInterface
     {
         $service = $instance->type->serviceName();

@@ -8,7 +8,6 @@ final readonly class MovieEntry
 {
     /**
      * @param  list<string>  $genres
-     * @param  list<string>  $tags
      */
     public function __construct(
         public string $id,
@@ -19,11 +18,10 @@ final readonly class MovieEntry
         public string $date,
         public string $releaseType,
         public array $genres,
-        public array $tags,
     ) {}
 
     /**
-     * @return array{id: string, type: string, instanceId: string, status: string, url: string|null, title: string, date: string, releaseType: string, genres: list<string>, tags: list<string>}
+     * @return array{id: string, type: string, instanceId: string, status: string, url: string|null, title: string, date: string, releaseType: string, genres: list<string>}
      */
     public function toArray(): array
     {
@@ -37,7 +35,6 @@ final readonly class MovieEntry
             'date' => $this->date,
             'releaseType' => $this->releaseType,
             'genres' => $this->genres,
-            'tags' => $this->tags,
         ];
     }
 

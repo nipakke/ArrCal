@@ -6,10 +6,8 @@ namespace ArrCal\Service;
 
 use ArrCal\Domain\ArrInstance;
 use ArrCal\Domain\EpisodeEntry;
-use ArrCal\Domain\EpisodeRecord;
 use ArrCal\Domain\MediaStatus;
 use ArrCal\Domain\MovieEntry;
-use ArrCal\Domain\MovieRecord;
 use ArrCal\Domain\QueueRecord;
 use React\Promise\PromiseInterface;
 
@@ -25,7 +23,7 @@ use React\Promise\PromiseInterface;
  */
 final class CalendarAggregator
 {
-    private const float SIDE_FETCH_WAIT_SECONDS = 1.0;
+    private const float QUEUE_WAIT_SECONDS = 1.0;
 
     /**
      * @param  list<CalendarSource>  $sources
@@ -102,32 +100,18 @@ final class CalendarAggregator
         $calendar = $source->fetch($rangeStart, $fetchEnd, $refresh);
         $queue = \React\Promise\Timer\timeout(
             $source->fetchQueue($refresh),
-            self::SIDE_FETCH_WAIT_SECONDS,
+            self::QUEUE_WAIT_SECONDS,
         )->catch(
             static fn (\Throwable $error): array => [
                 'records' => $source->getLastKnownQueueRecords(),
                 'departed' => false,
             ],
         );
-        $tags = $calendar->then(
-            function (array $result) use ($source, $refresh): PromiseInterface {
-                if (! $this->hasTags($result['records'])) {
-                    return \React\Promise\resolve([]);
-                }
 
-                return \React\Promise\Timer\timeout(
-                    $source->fetchTags($refresh),
-                    self::SIDE_FETCH_WAIT_SECONDS,
-                )->catch(
-                    static fn (\Throwable $error): array => $source->getLastKnownTagLabels(),
-                );
-            },
-        );
-
-        return \React\Promise\all([$calendar, $queue, $tags])->then(
+        return \React\Promise\all([$calendar, $queue])->then(
             function (array $results) use ($instance, $mapper, $source, $rangeStart, $rangeEnd, $fetchEnd): array {
-                /** @var array{0: array{records: array<int, mixed>, fetchedAt: int|null, error: string|null, refreshing: bool}, 1: array{records: list<QueueRecord>, departed: bool}, 2: array<int, string>} $results */
-                [$result, $queueResult, $tagLabels] = $results;
+                /** @var array{0: array{records: array<int, mixed>, fetchedAt: int|null, error: string|null, refreshing: bool}, 1: array{records: list<QueueRecord>, departed: bool}} $results */
+                [$result, $queueResult] = $results;
                 $records = $result['records'];
                 $refreshing = $result['refreshing'];
 
@@ -145,7 +129,6 @@ final class CalendarAggregator
                             $rangeStart,
                             $rangeEnd,
                             $this->queueStatuses($queueResult['records']),
-                            $tagLabels,
                         ),
                     'error' => $result['error'],
                     'fetchedAt' => $result['fetchedAt'],
@@ -164,22 +147,6 @@ final class CalendarAggregator
                 'refreshing' => false,
             ];
         });
-    }
-
-    /**
-     * @param  array<int, mixed>  $records
-     */
-    private function hasTags(array $records): bool
-    {
-        foreach ($records as $record) {
-            if ($record instanceof MovieRecord || $record instanceof EpisodeRecord) {
-                if ($record->tags !== []) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     /**
