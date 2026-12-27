@@ -9,15 +9,15 @@
       </span>
     </div>
     {#if subtitle(entry)}
-      <span class="text-sm opacity-70 truncate block">
-        {subtitle(entry)}
+      <span class="flex gap-1 text-sm opacity-70">
+        <span class="truncate">{subtitle(entry)}</span>
+        {#if episodeTag(entry)}
+          <span class="shrink-0">({episodeTag(entry)})</span>
+        {/if}
       </span>
     {/if}
   </div>
   <div class="flex items-center gap-3 shrink-0">
-    {#if episodeTag(entry)}
-      <span class="text-sm opacity-70">{episodeTag(entry)}</span>
-    {/if}
     {#if releaseTypeLabel(entry)}
       <span class="text-sm opacity-70">{releaseTypeLabel(entry)}</span>
     {/if}
