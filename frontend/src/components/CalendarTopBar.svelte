@@ -13,7 +13,7 @@
     <div class="join join-horizontal shrink-0 md:order-1">
       <button
         type="button"
-        class={['join-item btn btn-sm', !canPrev && 'btn-disabled']}
+        class={['join-item btn btn-sm max-md:px-2', !canPrev && 'btn-disabled']}
         onclick={() => onMonthChange(prevMonth)}
         aria-disabled={!canPrev}
         aria-label="Previous month"
@@ -23,14 +23,14 @@
       </button>
       <button
         type="button"
-        class={['join-item btn btn-sm', isTodayMonth && 'btn-active']}
+        class={['join-item btn btn-sm max-md:px-2', isTodayMonth && 'btn-active']}
         onclick={goToToday}
       >
         Today
       </button>
       <button
         type="button"
-        class={['join-item btn btn-sm', !canNext && 'btn-disabled']}
+        class={['join-item btn btn-sm max-md:px-2', !canNext && 'btn-disabled']}
         onclick={() => onMonthChange(nextMonth)}
         aria-disabled={!canNext}
         aria-label="Next month"
