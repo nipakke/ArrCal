@@ -31,42 +31,52 @@ final class CalendarAggregator
     ) {}
 
     /**
-     * Fetch the unified calendar for a given date range.
+     * Fetch the unified calendar for the month containing $monthStart.
+     *
+     * The visible 42-cell grid starts on the Sunday on or before the 1st.
+     * Upstream data is fetched for the grid buffered by one day before and
+     * two days after, in midnight UTC, so entries from UTC-12 to UTC+14 are
+     * covered. The fetch range does not depend on the request timezone, which
+     * keeps raw-data cache entries shared across timezones.
      *
      * Iterates over all RadarrService and SonarrService instances, fetching
      * calendar data for each independently. Per-instance cache keys prevent
      * collisions. All fetches are collected into a single Promise\all() for
      * maximum concurrency.
      *
-     * Each instance produces exactly one top-level promise. Radarr instances
-     * fetch only the calendar endpoint. Sonarr instances fetch both the
-     * calendar and series endpoints (combined via an inner Promise\all()).
-     *
      * @return PromiseInterface<array{calendarCells: array<int, array{date: string, day: int, entries: array}>, services: array{radarr: array<int, array{id: string, label: string|null, enabled: bool, url: string|null, error: string|null}>, sonarr: array<int, array{id: string, label: string|null, enabled: bool, url: string|null, error: string|null}>}}>
      */
-    public function getCalendar(\DateTimeImmutable $start, \DateTimeImmutable $end): PromiseInterface
+    public function getCalendar(\DateTimeImmutable $monthStart, \DateTimeZone $timezone): PromiseInterface
     {
+        $utc = new \DateTimeZone('UTC');
+        $monthStart = new \DateTimeImmutable($monthStart->format('Y-m-01'), $utc);
+        $firstDayOfWeek = (int) $monthStart->format('w');
+        $gridStart = $monthStart->modify('-'.$firstDayOfWeek.' days');
+        $gridEnd = $gridStart->modify('+41 days');
+        $fetchStart = $gridStart->modify('-1 day');
+        $fetchEnd = $gridEnd->modify('+2 days');
+
         $promises = [];
 
         // Build one promise per Radarr instance.
         foreach ($this->radarrServices as $instance) {
-            $promises[] = $this->buildRadarrPromise($instance, $start, $end);
+            $promises[] = $this->buildRadarrPromise($instance, $fetchStart, $fetchEnd);
         }
 
-        // Build one promise per Sonarr instance (calendar + series combined).
+        // Build one promise per Sonarr instance.
         foreach ($this->sonarrServices as $instance) {
-            $promises[] = $this->buildSonarrPromise($instance, $start, $end);
+            $promises[] = $this->buildSonarrPromise($instance, $fetchStart, $fetchEnd);
         }
 
         // If no services are configured at all, resolve immediately.
         if ($promises === []) {
-            return \React\Promise\resolve($this->buildEmptyResult($start));
+            return \React\Promise\resolve($this->buildEmptyResult($monthStart));
         }
 
         /** @var PromiseInterface<array{calendarCells: array<int, array{date: string, day: int, entries: array}>, services: array{radarr: array<int, array{id: string, label: string|null, enabled: bool, url: string|null, error: string|null}>, sonarr: array<int, array{id: string, label: string|null, enabled: bool, url: string|null, error: string|null}>}}> */
         return \React\Promise\all($promises)
-            ->then(function (array $results) use ($start): array {
-                return $this->processResults($results, $start);
+            ->then(function (array $results) use ($monthStart, $gridStart, $gridEnd, $timezone): array {
+                return $this->processResults($results, $monthStart, $gridStart, $gridEnd, $timezone);
             });
     }
 
@@ -124,12 +134,11 @@ final class CalendarAggregator
     /**
      * Build a safe promise for a single SonarrService instance.
      *
-     * Internally fetches both the calendar and series endpoints via an inner
-     * Promise\all(), then combines results into a single shape. This keeps the
-     * top-level promise count per-instance (one per service) so result mapping
-     * is straightforward.
+     * If disabled, resolves immediately with the config error. If enabled,
+     * fetches through the cache layer and catches any runtime errors so a
+     * single broken instance never rejects the overall Promise\all().
      *
-     * @return PromiseInterface<array{type: string, instanceId: string, instanceLabel: string|null, isEnabled: bool, baseUrl: string|null, configError: string|null, calendarError: string|null, seriesError: string|null, data: array, seriesData: array}>
+     * @return PromiseInterface<array{type: string, instanceId: string, instanceLabel: string|null, isEnabled: bool, baseUrl: string|null, publicUrl: string|null, configError: string|null, calendarError: string|null, data: array}>
      */
     private function buildSonarrPromise(
         SonarrService $instance,
@@ -147,51 +156,28 @@ final class CalendarAggregator
             'publicUrl' => $instance->getPublicUrl(),
             'configError' => $instance->getError(),
             'calendarError' => null,
-            'seriesError' => null,
             'data' => [],
-            'seriesData' => [],
         ];
 
         if (! $instance->isEnabled()) {
             return \React\Promise\resolve($base);
         }
 
-        // Wrap each fetch so it always resolves (errors become payload, not rejections).
-        $calSafe = $this->fetchWithCache(
+        return $this->fetchWithCache(
             'sonarr',
             $instanceId,
             fn (): PromiseInterface => $instance->fetchCalendar($start, $end),
             $start,
             $end,
         )->then(
-            fn (array $data): array => ['error' => null, 'data' => $data],
-            fn (\Throwable $e): array => ['error' => $e->getMessage(), 'data' => []],
-        );
+            function (array $data) use ($base): array {
+                return \array_merge($base, ['data' => $data, 'calendarError' => null]);
+            },
+            function (\Throwable $e) use ($base): array {
+                $msg = $e->getMessage();
+                \error_log('CalendarAggregator: Sonarr instance '.$base['instanceId'].' error: '.$msg);
 
-        $seriesSafe = $this->fetchWithCache(
-            'sonarr-series',
-            $instanceId,
-            fn (): PromiseInterface => $instance->fetchSeries(),
-            $start,
-            $end,
-        )->then(
-            fn (array $data): array => ['error' => null, 'data' => $data],
-            fn (\Throwable $e): array => ['error' => $e->getMessage(), 'data' => []],
-        );
-
-        /** @var PromiseInterface<array{0: array{error: string|null, data: array}, 1: array{error: string|null, data: array}}> */
-        $innerAll = \React\Promise\all([$calSafe, $seriesSafe]);
-
-        return $innerAll->then(
-            function (array $results) use ($base): array {
-                [$calResult, $seriesResult] = $results;
-
-                return \array_merge($base, [
-                    'calendarError' => $calResult['error'],
-                    'data' => $calResult['data'],
-                    'seriesError' => $seriesResult['error'],
-                    'seriesData' => $seriesResult['data'],
-                ]);
+                return \array_merge($base, ['data' => [], 'calendarError' => $msg]);
             },
         );
     }
@@ -203,8 +189,13 @@ final class CalendarAggregator
      * @param  array<int, array>  $results  Resolved per-instance promise results
      * @return array{calendarCells: array, services: array{radarr: array, sonarr: array}}
      */
-    private function processResults(array $results, \DateTimeImmutable $start): array
-    {
+    private function processResults(
+        array $results,
+        \DateTimeImmutable $monthStart,
+        \DateTimeImmutable $gridStart,
+        \DateTimeImmutable $gridEnd,
+        \DateTimeZone $timezone,
+    ): array {
         $entries = [];
         $radarrServices = [];
         $sonarrServices = [];
@@ -221,43 +212,29 @@ final class CalendarAggregator
                         (string) ($result['publicUrl'] ?? $result['baseUrl'] ?? ''),
                         $result['instanceId'],
                         $result['instanceLabel'],
+                        $gridStart,
+                        $gridEnd,
+                        $timezone,
                     ),
                 );
             } else {
                 // sonarr
                 $sonarrServices[] = $this->buildSonarrStatus($result);
 
-                // Build seriesId → titleSlug and seriesId → title lookups from
-                // this instance's series data.
-                $seriesSlugs = [];
-                $seriesTitles = [];
-                foreach ($result['seriesData'] as $series) {
-                    if (isset($series['id'])) {
-                        $id = (int) $series['id'];
-                        if (isset($series['titleSlug'])) {
-                            $seriesSlugs[$id] = (string) $series['titleSlug'];
-                        }
-                        if (isset($series['title'])) {
-                            $seriesTitles[$id] = (string) $series['title'];
-                        }
-                    }
-                }
-
                 $entries = \array_merge(
                     $entries,
                     $this->transformSonarrEntries(
                         $result['data'],
                         (string) ($result['publicUrl'] ?? $result['baseUrl'] ?? ''),
-                        $seriesSlugs,
-                        $seriesTitles,
                         $result['instanceId'],
                         $result['instanceLabel'],
+                        $timezone,
                     ),
                 );
             }
         }
 
-        return $this->buildResult($entries, $start, $radarrServices, $sonarrServices);
+        return $this->buildResult($entries, $monthStart, $radarrServices, $sonarrServices);
     }
 
     /**
@@ -286,15 +263,12 @@ final class CalendarAggregator
      * The `url` field exposed to the frontend is the public URL (or falls back
      * to the internal URL if no public URL was configured).
      *
-     * @param  array{instanceId: string, instanceLabel: string|null, isEnabled: bool, baseUrl: string|null, publicUrl: string|null, configError: string|null, calendarError: string|null, seriesError: string|null}  $result
+     * @param  array{instanceId: string, instanceLabel: string|null, isEnabled: bool, baseUrl: string|null, publicUrl: string|null, configError: string|null, calendarError: string|null}  $result
      * @return array{id: string, label: string|null, enabled: bool, url: string|null, error: string|null}
      */
     private function buildSonarrStatus(array $result): array
     {
-        // Prefer calendar error; fall back to series error or config error.
-        $error = $result['calendarError']
-            ?? $result['seriesError']
-            ?? $result['configError'];
+        $error = $result['calendarError'] ?? $result['configError'];
 
         return [
             'id' => $result['instanceId'],
@@ -382,7 +356,7 @@ final class CalendarAggregator
      * Cache keys now include the instance ID to avoid collisions between
      * multiple instances of the same service type.
      *
-     * @param  string  $service  Service identifier ('radarr', 'sonarr', 'sonarr-series')
+     * @param  string  $service  Service identifier ('radarr', 'sonarr')
      * @param  string  $instanceId  Per-instance discriminator for cache key
      * @param  callable(): PromiseInterface  $fetcher  Async function returning a promise
      * @return PromiseInterface<array>
@@ -415,6 +389,10 @@ final class CalendarAggregator
     /**
      * Transform raw Radarr API responses into CalendarEntry DTOs.
      *
+     * Emits one entry per non-null release date, using the date part as-is
+     * since Radarr release dates are calendar dates. Dates outside the visible
+     * grid are skipped.
+     *
      * The $publicUrl parameter is used to construct clickable links to
      * media items in the Radarr web UI. This may differ from the internal
      * API URL used by RadarrService for API calls.
@@ -427,32 +405,48 @@ final class CalendarAggregator
         string $publicUrl = '',
         ?string $instanceId = null,
         ?string $instanceLabel = null,
+        ?\DateTimeImmutable $gridStart = null,
+        ?\DateTimeImmutable $gridEnd = null,
+        ?\DateTimeZone $timezone = null,
     ): array {
         $entries = [];
+        $gridStartDate = $gridStart?->format('Y-m-d');
+        $gridEndDate = $gridEnd?->format('Y-m-d');
+
+        $releaseFields = [
+            'inCinemas' => 'In Cinemas',
+            'digitalRelease' => 'Digital',
+            'physicalRelease' => 'Physical',
+        ];
 
         foreach ($rawMovies as $movie) {
-            $date = $movie['inCinemas'] ?? $movie['physicalRelease'] ?? $movie['digitalRelease'] ?? null;
+            foreach ($releaseFields as $field => $releaseType) {
+                $rawDate = $movie[$field] ?? null;
 
-            if ($date === null) {
-                continue;
+                if (! \is_string($rawDate) || \preg_match('/^\d{4}-\d{2}-\d{2}/', $rawDate) !== 1) {
+                    continue;
+                }
+
+                $date = \substr($rawDate, 0, 10);
+
+                if ($gridStartDate !== null && $date < $gridStartDate) {
+                    continue;
+                }
+
+                if ($gridEndDate !== null && $date > $gridEndDate) {
+                    continue;
+                }
+
+                $entries[] = CalendarEntry::fromRadarrResponse(
+                    $movie,
+                    $date,
+                    $publicUrl,
+                    $releaseType,
+                    $instanceId,
+                    $instanceLabel,
+                    $timezone,
+                );
             }
-
-            // Determine which release type this date corresponds to
-            $releaseType = match (true) {
-                $movie['inCinemas'] === $date => 'In Cinemas',
-                $movie['digitalRelease'] === $date => 'Digital',
-                $movie['physicalRelease'] === $date => 'Physical',
-                default => null,
-            };
-
-            $entries[] = CalendarEntry::fromRadarrResponse(
-                $movie,
-                $date,
-                $publicUrl,
-                $releaseType,
-                $instanceId,
-                $instanceLabel,
-            );
         }
 
         return $entries;
@@ -461,39 +455,41 @@ final class CalendarAggregator
     /**
      * Transform raw Sonarr API responses into CalendarEntry DTOs.
      *
+     * Groups each episode by the calendar day of its airDateUtc in the
+     * request timezone.
+     *
      * The $publicUrl parameter is used to construct clickable links to
      * media items in the Sonarr web UI. This may differ from the internal
      * API URL used by SonarrService for API calls.
      *
      * @param  array<int, array<string, mixed>>  $rawEpisodes
-     * @param  array<int, string>  $seriesSlugs  Lookup map: seriesId → titleSlug
-     * @param  array<int, string>  $seriesTitles  Lookup map: seriesId → series title
      * @return CalendarEntry[]
      */
     private function transformSonarrEntries(
         array $rawEpisodes,
         string $publicUrl = '',
-        array $seriesSlugs = [],
-        array $seriesTitles = [],
         ?string $instanceId = null,
         ?string $instanceLabel = null,
+        ?\DateTimeZone $timezone = null,
     ): array {
         $entries = [];
+        $timezone ??= new \DateTimeZone('UTC');
+        $utc = new \DateTimeZone('UTC');
 
         foreach ($rawEpisodes as $episode) {
             $airDateUtc = $episode['airDateUtc'] ?? null;
 
-            if ($airDateUtc === null) {
+            if (! \is_string($airDateUtc)) {
                 continue;
             }
 
-            $dateStr = (new \DateTimeImmutable($airDateUtc))->format('Y-m-d');
+            $dateStr = (new \DateTimeImmutable($airDateUtc, $utc))
+                ->setTimezone($timezone)
+                ->format('Y-m-d');
             $entries[] = CalendarEntry::fromSonarrResponse(
                 $episode,
                 $dateStr,
                 $publicUrl,
-                $seriesSlugs,
-                $seriesTitles,
                 $instanceId,
                 $instanceLabel,
             );
@@ -512,7 +508,7 @@ final class CalendarAggregator
      */
     private function buildResult(
         array $entries,
-        \DateTimeImmutable $start,
+        \DateTimeImmutable $monthStart,
         array $radarrServices,
         array $sonarrServices,
     ): array {
@@ -527,7 +523,7 @@ final class CalendarAggregator
             $groupedEntries[$key][] = $entry;
         }
 
-        $monthMeta = $this->buildMonthMeta($start);
+        $monthMeta = $this->buildMonthMeta($monthStart);
 
         $calendarCells = $this->buildCalendarCells($groupedEntries, $monthMeta);
 

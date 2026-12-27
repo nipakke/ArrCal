@@ -40,8 +40,9 @@ const BASE = '/api';
 /**
  * Fetch calendar data for a given month.
  * @param month - YYYY-MM format
+ * @param tz - IANA timezone name used to group entries by local day
  */
-export async function fetchCalendar(month: string): Promise<CalendarResponse> {
+export async function fetchCalendar(month: string, tz: string): Promise<CalendarResponse> {
   // DEMO mode: deterministic mock data, no network — dynamic import allows Vite
   // to tree-shake the entire demo-calendar module from production builds
   if (import.meta.env.VITE_DEMO) {
@@ -50,7 +51,7 @@ export async function fetchCalendar(month: string): Promise<CalendarResponse> {
   }
 
   // PRODUCTION: fetch from server
-  const res = await fetch(`${BASE}/calendar?month=${month}`);
+  const res = await fetch(`${BASE}/calendar?month=${month}&tz=${encodeURIComponent(tz)}`);
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: 'Unknown error' }));

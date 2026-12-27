@@ -159,9 +159,11 @@
   let prevMonth = $derived(shiftMonth(currentMonth, -1));
   let nextMonth = $derived(shiftMonth(currentMonth, +1));
 
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
   const query = createQuery(() => ({
-    queryKey: ['calendar', currentMonth] as const,
-    queryFn: ({ queryKey }) => fetchCalendar(queryKey[1]),
+    queryKey: ['calendar', currentMonth, tz] as const,
+    queryFn: ({ queryKey }) => fetchCalendar(queryKey[1], queryKey[2]),
     placeholderData: keepPreviousData,
   }));
 

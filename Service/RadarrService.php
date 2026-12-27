@@ -152,7 +152,8 @@ final class RadarrService
     /**
      * Fetch the Radarr calendar for a given date range.
      *
-     * Calls GET /api/v3/calendar with unmonitored movies excluded.
+     * Calls GET /api/v3/calendar with unmonitored movies excluded and
+     * explicit UTC timestamps.
      * Returns an empty array if Radarr is not configured.
      *
      * @return PromiseInterface<array<int, array<string, mixed>>>
@@ -163,11 +164,12 @@ final class RadarrService
             return \React\Promise\resolve([]);
         }
 
+        $utc = new \DateTimeZone('UTC');
         $url = \sprintf(
             '%s/api/v3/calendar?start=%s&end=%s&unmonitored=false',
             $this->baseUrl,
-            $start->format('Y-m-d'),
-            $end->format('Y-m-d'),
+            $start->setTimezone($utc)->format('Y-m-d\TH:i:s\Z'),
+            $end->setTimezone($utc)->format('Y-m-d\TH:i:s\Z'),
         );
 
         return $this->browser->get(

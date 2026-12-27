@@ -22,7 +22,7 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 ## Upstream calls and cache
 
 - Make upstream calls through the injected ReactPHP `Browser` and return promises. Never block the event loop with `sleep`, curl or synchronous HTTP. Reading local static files with `file_get_contents` is the one accepted exception.
-- Go through `CalendarAggregator::fetchWithCache()`, which keys by `service:instanceId:start:end`. Give a new upstream endpoint its own service name, as `sonarr-series` does.
+- Go through `CalendarAggregator::fetchWithCache()`, which keys by `service:instanceId:start:end`. Give a new upstream endpoint its own service name.
 - Failures are not cached. Never store one under the normal `CACHE_TTL`.
 
 ## API contract

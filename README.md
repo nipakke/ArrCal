@@ -129,7 +129,10 @@ Open **http://localhost:5173** — Vite proxies `/api/*` to PHP.
 
 ```
 GET /api/calendar?month=2026-06
+GET /api/calendar?month=2026-06&tz=America%2FNew_York
 ```
+
+The optional `tz` query parameter is a URL-encoded IANA timezone name. It decides which calendar day an episode airs on and what "today" is for movie status; missing or invalid values fall back to `UTC`. A movie can produce up to three entries, one per release type (`In Cinemas`, `Digital`, `Physical`).
 
 Returns a 42-cell monthly calendar grid with entries from all configured Radarr and Sonarr instances, merged and sorted by date. Response shape:
 
