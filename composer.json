@@ -32,7 +32,7 @@
         "lint": [
             "pint --test",
             "parallel-lint Domain/ Kernel/ Handler/ Service/ bin/server",
-            "phpstan analyse --configuration=phpstan.neon"
+            "phpstan analyse --configuration=phpstan.neon --memory-limit=1G"
         ]
     }
 }

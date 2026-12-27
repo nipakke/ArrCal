@@ -38,17 +38,20 @@ final readonly class CalendarEntry
      * @param  array<string, mixed>  $movie  Raw MovieResource from Radarr API
      * @param  string  $date  Calendar date to associate this entry with
      * @param  string  $publicUrl  Public URL for clickable links (may differ from internal API URL)
+     * @param  \DateTimeZone|null  $timezone  Timezone used to determine today's date
      */
-    public static function fromRadarrResponse(array $movie, string $date, string $publicUrl = '', ?string $releaseType = null, ?string $instanceId = null, ?string $instanceLabel = null): self
+    public static function fromRadarrResponse(array $movie, string $date, string $publicUrl = '', ?string $releaseType = null, ?string $instanceId = null, ?string $instanceLabel = null, ?\DateTimeZone $timezone = null): self
     {
         $monitored = (bool) ($movie['monitored'] ?? false);
         $hasFile = (bool) ($movie['hasFile'] ?? false);
         $status = (string) ($movie['status'] ?? '');
+        $today = (new \DateTimeImmutable('now', $timezone ?? new \DateTimeZone('UTC')))->format('Y-m-d');
 
         $mediaStatus = match (true) {
             $hasFile => MediaStatus::Downloaded,
             $status === 'deleted' => MediaStatus::Error,
             $status === 'queued' => MediaStatus::Queued,
+            $date > $today => MediaStatus::Upcoming,
             $status === 'announced',
             $status === 'tba' => MediaStatus::Upcoming,
             default => MediaStatus::Missing,
@@ -58,7 +61,7 @@ final readonly class CalendarEntry
         $url = $slug !== null ? "{$publicUrl}/movie/{$slug}" : null;
 
         return new self(
-            date: new \DateTimeImmutable($date),
+            date: new \DateTimeImmutable($date, new \DateTimeZone('UTC')),
             title: (string) ($movie['title'] ?? ''),
             type: MediaType::Movie,
             status: $mediaStatus,
@@ -88,10 +91,8 @@ final readonly class CalendarEntry
      * @param  array<string, mixed>  $episode  Raw EpisodeResource from Sonarr API
      * @param  string  $date  Calendar date to associate this entry with
      * @param  string  $publicUrl  Public URL for clickable links
-     * @param  array<int, string>  $seriesSlugs  Lookup map: seriesId → titleSlug
-     * @param  array<int, string>  $seriesTitles  Lookup map: seriesId → series title
      */
-    public static function fromSonarrResponse(array $episode, string $date, string $publicUrl = '', array $seriesSlugs = [], array $seriesTitles = [], ?string $instanceId = null, ?string $instanceLabel = null): self
+    public static function fromSonarrResponse(array $episode, string $date, string $publicUrl = '', ?string $instanceId = null, ?string $instanceLabel = null): self
     {
         $monitored = (bool) ($episode['monitored'] ?? false);
         $hasFile = ($episode['episodeFileId'] ?? 0) > 0;
@@ -104,15 +105,11 @@ final readonly class CalendarEntry
         };
 
         $series = $episode['series'] ?? [];
-
-        // Prefer titleSlug from the episode's series sub-resource; fall back to
-        // the full series list lookup (fetched separately from /api/v3/series).
-        $seriesId = $episode['seriesId'] ?? $series['id'] ?? null;
-        $slug = $series['titleSlug'] ?? $series['slug'] ?? ($seriesId !== null ? ($seriesSlugs[(int) $seriesId] ?? null) : null);
+        $slug = $series['titleSlug'] ?? $series['slug'] ?? null;
         $url = $slug !== null ? "{$publicUrl}/series/{$slug}" : null;
 
         return new self(
-            date: new \DateTimeImmutable($date),
+            date: new \DateTimeImmutable($date, new \DateTimeZone('UTC')),
             title: (string) ($episode['title'] ?? ''),
             type: MediaType::Episode,
             status: $mediaStatus,
@@ -120,7 +117,7 @@ final readonly class CalendarEntry
             monitored: $monitored,
             url: $url,
             metadata: [
-                'seriesTitle' => $seriesTitles[(int) $seriesId] ?? $series['title'] ?? null,
+                'seriesTitle' => $series['title'] ?? null,
                 'seasonNumber' => $episode['seasonNumber'] ?? null,
                 'episodeNumber' => $episode['episodeNumber'] ?? null,
                 'airDateUtc' => $airDateUtc,

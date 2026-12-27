@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/pvolok/dekit/refs/heads/master/schemas/dekit.json
+tasks:
+  dev/php:
+    cmd: ["pnpm", "dev:php"]
+    ready: { tcp: 8080 }
+    autostart: true
+  dev/web:
+    cmd: ["pnpm", "dev:frontend"]
+    ready: { http: "http://localhost:5173" }
+    autostart: true
+  arr/radarr:
+    cmd: ["docker", "compose", "-f", "docker-compose.dev.yml", "up", "--no-deps", "radarr"]
+    ready: { http: "http://localhost:7878/ping" }
+    stop: { cmd: ["docker", "compose", "-f", "docker-compose.dev.yml", "stop", "radarr"] }
+    autostart: true
+  arr/sonarr:
+    cmd: ["docker", "compose", "-f", "docker-compose.dev.yml", "up", "--no-deps", "sonarr"]
+    ready: { http: "http://localhost:8989/ping" }
+    stop: { cmd: ["docker", "compose", "-f", "docker-compose.dev.yml", "stop", "sonarr"] }
+    autostart: true
+  arr/radarr-4k:
+    cmd: ["docker", "compose", "-f", "docker-compose.dev.yml", "up", "--no-deps", "radarr-4k"]
+    ready: { http: "http://localhost:7879/ping" }
+    stop: { cmd: ["docker", "compose", "-f", "docker-compose.dev.yml", "stop", "radarr-4k"] }
+    autostart: true
+  arr/sonarr-anime:
+    cmd: ["docker", "compose", "-f", "docker-compose.dev.yml", "up", "--no-deps", "sonarr-anime"]
+    ready: { http: "http://localhost:8990/ping" }
+    stop: { cmd: ["docker", "compose", "-f", "docker-compose.dev.yml", "stop", "sonarr-anime"] }
+    autostart: true

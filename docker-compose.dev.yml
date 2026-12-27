@@ -5,8 +5,8 @@
 # Quick start:
 #   docker compose -f docker-compose.dev.yml up -d
 #
-# API keys are pre-set via RADARR__AUTH__APIKEY / SONARR__AUTH__APIKEY env vars.
-# No need to open the UI to fetch keys — they match .env values.
+# API keys are pre-set and match .env.example. Login is off (External), so ports
+# are only published on localhost. Data lives in .data/.
 
 services:
   radarr:
@@ -17,11 +17,12 @@ services:
       - PGID=1000
       - TZ=UTC
       - RADARR__AUTH__APIKEY=arrcal-radarr-key-2026
+      - RADARR__AUTH__METHOD=External
     volumes:
-      - ./docker/radarr/config:/config
-      - ./docker/media/movies:/media/movies
+      - ./.data/radarr:/config
+      - ./.data/media/movies:/media/movies
     ports:
-      - "7878:7878"
+      - "127.0.0.1:7878:7878"
     restart: unless-stopped
 
   sonarr:
@@ -32,11 +33,12 @@ services:
       - PGID=1000
       - TZ=UTC
       - SONARR__AUTH__APIKEY=arrcal-sonarr-key-2026
+      - SONARR__AUTH__METHOD=External
     volumes:
-      - ./docker/sonarr/config:/config
-      - ./docker/media/tv:/media/tv
+      - ./.data/sonarr:/config
+      - ./.data/media/tv:/media/tv
     ports:
-      - "8989:8989"
+      - "127.0.0.1:8989:8989"
     restart: unless-stopped
 
   radarr-4k:
@@ -47,11 +49,12 @@ services:
       - PGID=1000
       - TZ=UTC
       - RADARR__AUTH__APIKEY=arrcal-radarr-4k-key-2026
+      - RADARR__AUTH__METHOD=External
     volumes:
-      - ./docker/radarr-4k/config:/config
-      - ./docker/media/movies:/media/movies
+      - ./.data/radarr-4k:/config
+      - ./.data/media/movies:/media/movies
     ports:
-      - "7879:7878"
+      - "127.0.0.1:7879:7878"
     restart: unless-stopped
 
   sonarr-anime:
@@ -62,9 +65,10 @@ services:
       - PGID=1000
       - TZ=UTC
       - SONARR__AUTH__APIKEY=arrcal-sonarr-anime-key-2026
+      - SONARR__AUTH__METHOD=External
     volumes:
-      - ./docker/sonarr-anime/config:/config
-      - ./docker/media/tv:/media/tv
+      - ./.data/sonarr-anime:/config
+      - ./.data/media/tv:/media/tv
     ports:
-      - "8990:8989"
+      - "127.0.0.1:8990:8989"
     restart: unless-stopped

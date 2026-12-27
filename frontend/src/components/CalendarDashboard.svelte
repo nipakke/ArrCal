@@ -151,17 +151,19 @@
   });
 
   function shiftMonth(base: string, delta: number): string {
-    const d = new Date(base + '-01');
-    d.setMonth(d.getMonth() + delta);
+    const [year, month] = base.split('-').map(Number);
+    const d = new Date(year, month - 1 + delta, 1);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   }
 
   let prevMonth = $derived(shiftMonth(currentMonth, -1));
   let nextMonth = $derived(shiftMonth(currentMonth, +1));
 
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
   const query = createQuery(() => ({
-    queryKey: ['calendar', currentMonth] as const,
-    queryFn: ({ queryKey }) => fetchCalendar(queryKey[1]),
+    queryKey: ['calendar', currentMonth, tz] as const,
+    queryFn: ({ queryKey }) => fetchCalendar(queryKey[1], queryKey[2]),
     placeholderData: keepPreviousData,
   }));
 
@@ -221,7 +223,7 @@
   }
 
   let monthName = $derived(
-    new Date(currentMonth + '-01').toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
+    new Date(currentMonth + '-01T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
   );
   let calendarData = $derived<CalendarCell[]>(query.data?.calendarCells ?? blankCells(currentMonth));
 

@@ -99,7 +99,7 @@
   }
 
   function entryKey(entry: CalendarEntry): string {
-    return `${entry.instanceId ?? ''}|${entry.title}|${entry.type}|${entry.metadata?.seasonNumber ?? ''}|${entry.metadata?.episodeNumber ?? ''}`;
+    return `${entry.instanceId ?? ''}|${entry.title}|${entry.type}|${entry.metadata?.seasonNumber ?? ''}|${entry.metadata?.episodeNumber ?? ''}|${entry.metadata?.releaseType ?? ''}`;
   }
 </script>
 

@@ -147,50 +147,18 @@ final class SonarrService
     public function fetchCalendar(
         \DateTimeImmutable $start,
         \DateTimeImmutable $end,
-        bool $includeSubresources = true,
     ): PromiseInterface {
         if (! $this->enabled) {
             return \React\Promise\resolve([]);
         }
 
+        $utc = new \DateTimeZone('UTC');
         $url = \sprintf(
-            '%s/api/v3/calendar?start=%s&end=%s&includeUnmonitored=false&includeSpecials=true',
+            '%s/api/v3/calendar?start=%s&end=%s&unmonitored=false&includeSeries=true',
             $this->baseUrl,
-            $start->format('Y-m-d'),
-            $end->format('Y-m-d'),
+            $start->setTimezone($utc)->format('Y-m-d\TH:i:s\Z'),
+            $end->setTimezone($utc)->format('Y-m-d\TH:i:s\Z'),
         );
-
-        if ($includeSubresources) {
-            $url .= '&includeSubresources=series';
-        }
-
-        $headers = [
-            'X-Api-Key' => $this->apiKey,
-            'Accept' => 'application/json',
-        ];
-
-        /** @var PromiseInterface<array> */
-        return $this->browser->get($url, $headers)->then(
-            $this->handleSuccess(...),
-            $this->handleError(...),
-        );
-    }
-
-    /**
-     * Fetch all series from Sonarr.
-     *
-     * Returns the full series list which includes `titleSlug` for each series.
-     * Returns an empty array if Sonarr is not configured.
-     *
-     * @return PromiseInterface<array> Resolves to the decoded JSON response array
-     */
-    public function fetchSeries(): PromiseInterface
-    {
-        if (! $this->enabled) {
-            return \React\Promise\resolve([]);
-        }
-
-        $url = $this->baseUrl.'/api/v3/series';
 
         $headers = [
             'X-Api-Key' => $this->apiKey,

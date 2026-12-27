@@ -19,6 +19,7 @@ use React\Promise\PromiseInterface;
  * Query parameters:
  *   - month=2026-06  (combined YYYY-MM)
  *   - year=2026&month=6  (separate numeric)
+ *   - tz=America%2FNew_York  (IANA timezone, defaults to UTC)
  */
 final class CalendarApiHandler
 {
@@ -35,10 +36,12 @@ final class CalendarApiHandler
         $params = $request->getQueryParams();
         [$year, $month] = $this->parseYearMonth($params);
 
-        $start = new \DateTimeImmutable(\sprintf('%04d-%02d-01', $year, $month));
-        $end = $start->modify('last day of this month');
+        $monthStart = new \DateTimeImmutable(
+            \sprintf('%04d-%02d-01', $year, $month),
+            new \DateTimeZone('UTC'),
+        );
 
-        return $this->aggregator->getCalendar($start, $end)
+        return $this->aggregator->getCalendar($monthStart, $this->parseTimezone($params))
             ->then(
                 fn (array $result): Response => $this->jsonResponse($result),
                 fn (\Throwable $e): Response => $this->errorResponse($e),
@@ -78,6 +81,23 @@ final class CalendarApiHandler
             \max(self::YEAR_MIN, \min(self::YEAR_MAX, $year)),
             \max(1, \min(12, $month)),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     */
+    private function parseTimezone(array $params): \DateTimeZone
+    {
+        $tz = $params['tz'] ?? null;
+
+        if (\is_string($tz) && $tz !== '') {
+            try {
+                return new \DateTimeZone($tz);
+            } catch (\Throwable) {
+            }
+        }
+
+        return new \DateTimeZone('UTC');
     }
 
     private function jsonResponse(array $result): Response

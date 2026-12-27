@@ -99,20 +99,20 @@ SONARR_2_PUBLIC_URL=https://sonarr-anime.example.com
 
 ## Development
 
+[mise](https://mise.jdx.dev) installs PHP, Composer, Node, pnpm and dekit. On Debian/Ubuntu it also installs the packages PHP needs to compile (asks for sudo); on other systems install the [vfox-php requirements](https://github.com/jdx/vfox-php#requirements) first.
+
 ```bash
-pnpm install
-pnpm dev            # PHP server + Vite HMR, concurrently
+mise trust && mise bootstrap   # first-time setup, including dependencies
+cp .env.example .env           # URLs and keys of the dev containers
+pnpm dev                       # PHP, Vite HMR and the Radarr/Sonarr containers in the dekit UI
+dekit down                     # stop; tasks keep running after you close the UI
 ```
 
 Open **http://localhost:5173** — Vite proxies `/api/*` to PHP.
 
 ### Radarr + Sonarr (dev dependencies)
 
-```bash
-docker compose -f docker-compose.dev.yml up -d
-```
-
-Radarr on `:7878`, Sonarr on `:8989`. Configure API keys in `.env` (see `.env.example`).
+`pnpm dev` starts them with Docker: Radarr on `:7878` and `:7879` (4K), Sonarr on `:8989` and `:8990` (anime), on localhost only and without a login. `.env.example` already has their API keys. Their data lives in `.data/`; delete a folder there to reset that instance.
 
 ### Other commands
 
@@ -120,7 +120,8 @@ Radarr on `:7878`, Sonarr on `:8989`. Configure API keys in `.env` (see `.env.ex
 |---------|-------------|
 | `pnpm build:frontend` | Build SPA, copy to `public/` |
 | `pnpm --filter arrcal-frontend build` | Just the frontend |
-| `vendor/bin/pest` | PHP tests |
+| `composer lint` | PHP style, syntax and static analysis |
+| `pnpm --filter arrcal-frontend check` | Frontend type check |
 
 ---
 
@@ -128,30 +129,47 @@ Radarr on `:7878`, Sonarr on `:8989`. Configure API keys in `.env` (see `.env.ex
 
 ```
 GET /api/calendar?month=2026-06
+GET /api/calendar?month=2026-06&tz=America%2FNew_York
 ```
+
+The optional `tz` query parameter is a URL-encoded IANA timezone name. It decides which calendar day an episode airs on and what "today" is for movie status; missing or invalid values fall back to `UTC`. A movie can produce up to three entries, one per release type (`In Cinemas`, `Digital`, `Physical`).
 
 Returns a 42-cell monthly calendar grid with entries from all configured Radarr and Sonarr instances, merged and sorted by date. Response shape:
 
 ```json
 {
-  "calendar": [{ "date": "2026-06-07", "day": 7, "isCurrentMonth": true, "entries": [...] }],
-  "currentMonth": "2026-06",
-  "prevMonth": "2026-05",
-  "nextMonth": "2026-07",
-  "monthName": "June 2026"
+  "calendarCells": [
+    {
+      "date": "2026-06-07",
+      "day": 7,
+      "entries": [
+        {
+          "date": "2026-06-07",
+          "title": "Best Laid Plans",
+          "type": "episode",
+          "status": "missing",
+          "statusLabel": "Missing",
+          "serviceSource": "sonarr",
+          "monitored": true,
+          "url": "http://localhost:8989/series/the-white-lotus",
+          "metadata": { "seriesTitle": "The White Lotus", "seasonNumber": 3, "episodeNumber": 2, "airDateUtc": "2026-06-07T01:00:00Z" },
+          "instanceId": "sonarr-1",
+          "instanceLabel": null
+        }
+      ]
+    }
+  ],
+  "services": {
+    "radarr": [{ "id": "radarr-1", "label": null, "enabled": true, "url": "http://localhost:7878", "error": null }],
+    "sonarr": [{ "id": "sonarr-1", "label": null, "enabled": true, "url": "http://localhost:8989", "error": null }]
+  }
 }
 ```
 
-Each entry has a semantic `status` field (`downloaded`, `missing`, `upcoming`, `unmonitored`, `error`) — **no CSS classes**. The frontend maps status to daisyUI badge styles.
+Each entry has a semantic `status` field (`downloaded`, `missing`, `upcoming`, `unmonitored`, `error`, `queued`) — **no CSS classes**. The frontend maps status to daisyUI badge styles.
 
 ---
 
 ## License
 
-MIT © 2026
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+[MIT](LICENSE)
