@@ -58,10 +58,16 @@
                 rel="noopener noreferrer"
                 class="flex items-start gap-3 px-3 py-2.5 border-l-[3px] no-underline rounded-r-lg transition-all duration-150 hover:brightness-125 {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}"
               >
+                {#if showCovers}
+                  <Cover coverUrl={entry.coverUrl} class="w-10" />
+                {/if}
                 {@render entryBody(entry)}
               </a>
             {:else}
               <div class="flex items-start gap-3 px-3 py-2.5 border-l-[3px] rounded-r-lg {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}">
+                {#if showCovers}
+                  <Cover coverUrl={entry.coverUrl} class="w-10" />
+                {/if}
                 {@render entryBody(entry)}
               </div>
             {/if}
@@ -92,16 +98,19 @@
   } from '../lib/display.js';
   import type { CalendarCell } from '../lib/grid.js';
   import { findService, serviceColor } from '../lib/sourceColor.js';
+  import Cover from './Cover.svelte';
   import StatusIcon from './StatusIcon.svelte';
 
   let {
     cells = [] as CalendarCell[],
     today,
     services = [] as ServiceStatus[],
+    showCovers = true,
   }: {
     cells?: CalendarCell[];
     today: string;
     services?: ServiceStatus[];
+    showCovers?: boolean;
   } = $props();
 
   /** Days that have at least one entry, sorted chronologically. */

@@ -1,4 +1,7 @@
 {#snippet badgeContent()}
+  {#if showCovers}
+    <Cover coverUrl={entry.coverUrl} class="w-5 max-md:hidden" />
+  {/if}
   <StatusIcon status={entry.status} extraClass="size-3.5 mt-0.5" />
   <span class="min-w-0 flex-1">
     <span class="block text-sm truncate leading-tight" title={displayTitleTooltip}>
@@ -35,14 +38,17 @@
     releaseTypeLabel,
   } from '../lib/display.js';
   import { findService, serviceColor } from '../lib/sourceColor.js';
+  import Cover from './Cover.svelte';
   import StatusIcon from './StatusIcon.svelte';
 
   let {
     entry,
     services = [],
+    showCovers = true,
   }: {
     entry: CalendarEntry;
     services?: ServiceStatus[];
+    showCovers?: boolean;
   } = $props();
 
   const status = $derived(STATUS_DISPLAY[entry.status]);

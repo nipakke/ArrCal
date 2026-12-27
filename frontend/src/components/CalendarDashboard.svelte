@@ -104,12 +104,14 @@
         {currentMonth}
         services={serviceList}
         {weekStart}
+        showCovers={coversVisible}
       />
     {:else if query.data}
       <AgendaView
         {cells}
         {today}
         services={serviceList}
+        showCovers={coversVisible}
       />
     {/if}
 
@@ -230,9 +232,11 @@
     service: storedSettings.value.service ?? 'all',
     status: storedSettings.value.status ?? 'all',
     weekStart: storedSettings.value.weekStart ?? 'auto',
+    covers: storedSettings.value.covers ?? 'show',
   });
 
   let weekStart = $derived(resolveWeekStart(effectiveSettings.weekStart));
+  let coversVisible = $derived(effectiveSettings.covers === 'show');
 
   // Remember services from the last rendered query result so errors stay visible while another month loads.
   let lastServices = $state.raw<ServiceStatus[] | null>(null);

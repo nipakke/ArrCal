@@ -120,7 +120,8 @@ final class CoverApiHandler
         $lengthHeader = \trim($upstream->getHeaderLine('Content-Length'));
         $contentLength = \ctype_digit($lengthHeader) ? (int) $lengthHeader : null;
 
-        if ($contentLength !== null && ($contentLength <= 0 || $contentLength > self::MAX_BYTES)) {
+        // Without a declared length a truncated body looks complete and would be cached for a year.
+        if ($contentLength === null || $contentLength <= 0 || $contentLength > self::MAX_BYTES) {
             $stream->close();
 
             return $this->errorResponse(502, 'Cover unavailable');
@@ -128,36 +129,18 @@ final class CoverApiHandler
 
         $headers = [
             'Content-Type' => $contentType,
+            'Content-Length' => (string) $contentLength,
             'Cache-Control' => $cacheControl,
             'X-Content-Type-Options' => 'nosniff',
             'Connection' => 'close',
         ];
 
-        if ($contentLength !== null) {
-            $headers['Content-Length'] = (string) $contentLength;
-        }
-
-        return new Response(200, $headers, $this->limitStream($stream, self::MAX_BYTES));
+        return new Response(200, $headers, $this->limitStream($stream));
     }
 
-    private function limitStream(ReadableStreamInterface $upstream, int $maxBytes): ThroughStream
+    private function limitStream(ReadableStreamInterface $upstream): ThroughStream
     {
-        $received = 0;
-        /** @var ?ThroughStream $output */
-        $output = null;
-        $output = new ThroughStream(function (mixed $data) use (&$received, &$output, $upstream, $maxBytes): string {
-            $chunk = (string) $data;
-            $received += \strlen($chunk);
-
-            if ($received > $maxBytes) {
-                $upstream->close();
-                $output?->end();
-
-                return '';
-            }
-
-            return $chunk;
-        });
+        $output = new ThroughStream;
 
         $timer = Loop::addTimer(self::STREAM_TIMEOUT_SECONDS, function () use ($output, $upstream): void {
             $upstream->close();

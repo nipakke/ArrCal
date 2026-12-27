@@ -76,10 +76,7 @@ final class ServerKernel
         $window = RateLimiter::windowFromEnv();
         $this->rateLimiter = new RateLimiter($apiLimit, $window);
 
-        $coverLimit = $apiLimit > 0
-            ? RateLimiter::limitFromEnv('COVER_RATE_LIMIT', \max(600, $apiLimit * 5))
-            : 0;
-        $this->coverRateLimiter = new RateLimiter($coverLimit, $window);
+        $this->coverRateLimiter = new RateLimiter($apiLimit * 5, $window);
 
         $this->isDev = ($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?: '') === 'local';
     }

@@ -7,12 +7,12 @@ description: Use when changing the PHP backend (bin/server, src/Kernel/, src/Han
 
 ## Ownership
 
-- `src/Handler/` parses the request and builds the response. `CoverApiHandler` streams posters with bounds and cache headers.
+- `src/Handler/` parses the request and builds the response.
 - `src/Service/CalendarAggregator.php` combines the calendar sources, merges and sorts entries, and returns the flat entry list with service statuses; the browser builds the grid.
 - `src/Service/CalendarSource.php` owns per-instance caching, shared in-flight and background fetches, and cache keys.
 - `src/Service/CacheStore.php` is the shared TTL/LRU store for trimmed records and their `fetchedAt` timestamps.
 - `src/Service/ArrClient.php` owns upstream HTTP and turns its errors into `RuntimeException`; `fetchCover()` streams the 250 px poster without following redirects.
-- `src/Service/RadarrMapper.php` and `src/Service/SonarrMapper.php` turn raw upstream JSON into trimmed records and then `MovieEntry`/`EpisodeEntry` values, chosen by instance type when `ServerKernel` wires sources. `CoverUrl` builds entry cover URLs from poster versions.
+- `src/Service/RadarrMapper.php` and `src/Service/SonarrMapper.php` turn raw upstream JSON into trimmed records and then `MovieEntry`/`EpisodeEntry` values, chosen by instance type when `ServerKernel` wires sources.
 - `src/Domain/` holds `MovieEntry`, `EpisodeEntry`, `ArrInstance`, `MediaStatus` and the trimmed `MovieRecord`/`EpisodeRecord` values.
 - `src/Kernel/ServerKernel.php` owns wiring, routes and middleware.
 
@@ -31,16 +31,14 @@ description: Use when changing the PHP backend (bin/server, src/Kernel/, src/Han
 - Cache trimmed records, never raw upstream JSON or anything that depends on the current time or timezone, such as a status. Poster versions belong in the trimmed records.
 - A failed fetch never replaces old data or changes its `fetchedAt`. Keep failures out of `CacheStore`, so they cannot evict data.
 - `CACHE_TTL=0` turns off every cache, the one for failures included. Sharing of running requests stays on.
-- Covers are not cached in memory. Stream the upstream body without buffering, close it when the client disconnects, and bound time and size. Only raster image types and safe headers reach the browser; redirects are not followed, so the API key stays on the configured upstream host.
+- Covers are streamed, never cached in memory. Require a declared `Content-Length`: without one a truncated image looks complete and browsers cache it for a year. Do not follow redirects, they would leak the API key.
 
 ## API contract
 
 - The API sends a semantic `status`, never CSS classes.
 - `/api/calendar` returns `month`, a flat `entries` list sorted by date/air time, and a flat `services` list covering every configured instance in configured order (disabled ones included). Entries cover 7 days before the 1st through 43 days after it in UTC.
 - Service statuses include `fetchedAt` (ISO 8601 UTC, null without data) and `refreshing` (true while stale/error data is served during a background refresh). Compute status per request from cached records.
-- `GET /api/covers/{instanceId}/{mediaId}` streams the 250 px poster for a configured enabled instance; `mediaId` is a Radarr movie id or Sonarr series id. Unknown/disabled instances, bad ids and missing posters are `404`; upstream failures, redirects and non-image responses are `502`. Errors use `Cache-Control: no-store`; a non-empty `v` parameter gives immutable year-long caching, otherwise 300 s.
-- Entries carry `coverUrl`: `null` without a poster, else a relative URL with a `v` version; episodes use the series poster and id.
-- Covers have their own per-IP limit (`COVER_RATE_LIMIT`, default `max(600, 5 × RATE_LIMIT)`); `RATE_LIMIT=0` disables both.
+- Covers have their own per-IP limit, five times `RATE_LIMIT`; `RATE_LIMIT=0` disables both.
 - `GET /healthz` returns a plain `200` without contacting upstream services and is not rate limited.
 - `frontend/src/lib/api.ts` mirrors the PHP response by hand and nothing checks the match. When the shape changes, update it, `frontend/src/lib/demo-calendar.ts` and the README example in the same change.
 
