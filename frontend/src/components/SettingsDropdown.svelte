@@ -1,15 +1,6 @@
 <script lang="ts">
   import type { InstanceStatus } from '../lib/api.js';
-
-  export type ViewMode = 'month' | 'agenda';
-  export type ServiceFilter = 'all' | string;
-  export type StatusFilter = 'all' | 'downloaded' | 'missing' | 'queued' | 'upcoming';
-
-  export interface Settings {
-    view: ViewMode;
-    service: ServiceFilter;
-    status: StatusFilter;
-  }
+  import type { ServiceFilter, Settings, StatusFilter, ViewMode } from '../lib/settings.js';
 
   let container: HTMLDetailsElement;
 
@@ -62,7 +53,6 @@
     { value: 'all', label: 'All statuses' },
     { value: 'downloaded', label: 'Downloaded' },
     { value: 'missing', label: 'Missing' },
-    { value: 'queued', label: 'Queued' },
     { value: 'upcoming', label: 'Upcoming' },
   ];
 

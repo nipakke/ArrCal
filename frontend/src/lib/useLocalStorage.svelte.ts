@@ -14,15 +14,31 @@
  * <div data-theme={theme.value}>…</div>
  * ```
  */
-export function useLocalStorage<T>(key: string, defaultValue: T): { value: T } {
-  let stored = $state<T>(
-    typeof localStorage !== 'undefined'
-      ? JSON.parse(localStorage.getItem(key) ?? JSON.stringify(defaultValue)) as T
-      : defaultValue,
-  );
+export function useLocalStorage<T>(
+  key: string,
+  defaultValue: T,
+  normalize?: (raw: unknown, fallback: T) => T,
+): { value: T } {
+  function read(): T {
+    try {
+      if (typeof localStorage === 'undefined') return defaultValue;
+      const raw = localStorage.getItem(key);
+      if (raw === null) return defaultValue;
+      const parsed: unknown = JSON.parse(raw);
+      return normalize ? normalize(parsed, defaultValue) : (parsed as T);
+    } catch {
+      return defaultValue;
+    }
+  }
+
+  let stored = $state<T>(read());
 
   $effect(() => {
-    localStorage.setItem(key, JSON.stringify(stored));
+    try {
+      localStorage.setItem(key, JSON.stringify(stored));
+    } catch {
+      // Storage can be unavailable or full; the in-memory value still works.
+    }
   });
 
   return {

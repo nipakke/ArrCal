@@ -6,44 +6,42 @@ import { getDemoConfig } from './demo-config.js';
 // ---------------------------------------------------------------------------
 
 const MOVIE_TITLES = [
-  'The Silent Hour',
-  'Crimson Tide Rising',
-  'Echoes of Tomorrow',
-  'The Last Frontier',
-  'Midnight Protocol',
-  'Glass Horizon',
-  'Steel Dawn',
-  'Phantom Thread',
-  'Dark Waters',
-  'Iron Valley',
-  'The Vanishing Point',
-  'Northern Lights',
+  'The Lantern of Vellamoor',
+  'The Brassfire Orchard',
+  'Nine Kites over Corranth',
+  'The Hourglass of Thistlemore',
+  'The Saltglass Wake',
+  'The Apiary of Small Hours',
+  'Ferrous Tidewater',
+  'The Orrery of Small Maps',
+  'Wintering in Calderwick',
+  'The Glasshouse at Ashfen',
+  'A Compass of Cinders',
+  "The Tinsmith's Reliquary",
 ] as const;
 
 const SERIES_TITLES = [
-  'The White Lotus',
-  'Foundation',
-  'Severance',
-  'Stranger Things',
-  'The Last of Us',
-  'House of the Dragon',
-  'The Bear',
-  'Shogun',
-  'Silo',
-  'Andor',
+  'Ossenfirth',
+  'The Quillvane Ledger',
+  'Glasswold Harbor',
+  'Kestrel & Kerosene',
+  'The Lanternfish Almanac',
+  'Marrowfen Lane',
+  'The Harkenford Meridian',
+  'Cinderlight Ferry',
+  'The Dusklight Cartographers',
+  'Wrenmoor',
 ] as const;
 
 const RELEASE_TYPES = ['Theatrical', 'Digital', 'Blu-ray', 'Limited Theatrical'] as const;
 
-const STATUS_POOL: MediaStatus[] = ['downloaded', 'upcoming', 'missing', 'queued'];
+const STATUS_POOL: MediaStatus[] = ['downloaded', 'upcoming', 'missing'];
 
 const STATUS_LABEL: Record<MediaStatus, string> = {
   downloaded: 'Downloaded',
   missing: 'Missing',
   upcoming: 'Upcoming',
-  unmonitored: 'Unmonitored',
   error: 'Error',
-  queued: 'Queued',
 };
 
 // ---------------------------------------------------------------------------

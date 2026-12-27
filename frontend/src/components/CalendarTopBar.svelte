@@ -3,7 +3,6 @@
     <button
       class="join-item btn btn-sm"
       onclick={() => onMonthChange(prevMonth)}
-      disabled={isFetching}
       aria-label="Previous month"
     >
       ← Prev
@@ -12,14 +11,12 @@
       class="join-item btn btn-sm"
       class:btn-active={isTodayMonth}
       onclick={goToToday}
-      disabled={isFetching}
     >
       Today
     </button>
     <button
       class="join-item btn btn-sm"
       onclick={() => onMonthChange(nextMonth)}
-      disabled={isFetching}
       aria-label="Next month"
     >
       Next →
@@ -35,7 +32,8 @@
 
 <script lang="ts">
   import type { InstanceStatus } from '../lib/api.js';
-  import SettingsDropdown, { type Settings } from './SettingsDropdown.svelte';
+  import type { Settings } from '../lib/settings.js';
+  import SettingsDropdown from './SettingsDropdown.svelte';
 
   let {
     prevMonth,
@@ -45,7 +43,6 @@
     radarrInstances = [],
     sonarrInstances = [],
     isTodayMonth = false,
-    isFetching = false,
     onMonthChange,
     onSettingsChange,
   }: {
@@ -56,7 +53,6 @@
     radarrInstances?: InstanceStatus[];
     sonarrInstances?: InstanceStatus[];
     isTodayMonth?: boolean;
-    isFetching?: boolean;
     onMonthChange: (month: string) => void;
     onSettingsChange: (s: Settings) => void;
   } = $props();

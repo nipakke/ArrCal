@@ -24,17 +24,19 @@ export function getConfig(): Promise<ArrConfig> {
     return configPromise;
   }
 
-  // PRODUCTION: existing logic
   if (window.__ARR_CONFIG__) {
     configPromise = Promise.resolve(window.__ARR_CONFIG__);
   } else {
     configPromise = fetch('/api/config')
-      .then((r) => r.json() as Promise<ArrConfig>)
-      .catch((): ArrConfig => ({
-        radarr: [],
-        sonarr: [],
-      }));
+      .then((r) => {
+        if (!r.ok) throw new Error(`Config request failed: HTTP ${r.status}`);
+        return r.json() as Promise<ArrConfig>;
+      })
+      .catch((error: unknown) => {
+        configPromise = null;
+        throw error;
+      });
   }
 
-  return configPromise as Promise<ArrConfig>;
+  return configPromise;
 }

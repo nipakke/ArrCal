@@ -11,37 +11,25 @@
 </a>
 
 <script lang="ts">
-  import type { CalendarEntry, MediaStatus } from '../lib/api.js';
+  import type { CalendarEntry, InstanceStatus, MediaStatus } from '../lib/api.js';
+  import { sourceColor, sourceIndex } from '../lib/sourceColor.js';
 
-  let { entry }: { entry: CalendarEntry } = $props();
+  let {
+    entry,
+    radarrInstances = [],
+    sonarrInstances = [],
+  }: {
+    entry: CalendarEntry;
+    radarrInstances?: InstanceStatus[];
+    sonarrInstances?: InstanceStatus[];
+  } = $props();
 
   const borderClass = $derived(computeBorderClass(entry.status));
 
-  const SONARR_BG_SHADES = ['bg-blue-800', 'bg-blue-700', 'bg-blue-600', 'bg-blue-500'];
-  const RADARR_BG_SHADES = ['bg-amber-800', 'bg-amber-700', 'bg-amber-600', 'bg-amber-500'];
-
-  /**
-   * Deterministic hash of instanceId to pick a consistent shade index.
-   * When instanceId is undefined (legacy single-instance), returns 0
-   * for the default (first) shade.
-   */
-  function hashInstanceId(id: string | undefined): number {
-    if (!id) return 0;
-    let hash = 0;
-    for (let i = 0; i < id.length; i++) {
-      hash = ((hash << 5) - hash) + id.charCodeAt(i);
-      hash |= 0;
-    }
-    return Math.abs(hash);
-  }
-
-  const shadeIndex = $derived(hashInstanceId(entry.instanceId));
-
-  const bgClass = $derived(
-    entry.serviceSource === 'sonarr'
-      ? SONARR_BG_SHADES[shadeIndex % SONARR_BG_SHADES.length]
-      : RADARR_BG_SHADES[shadeIndex % RADARR_BG_SHADES.length],
-  );
+  const bgClass = $derived.by(() => {
+    const instances = entry.serviceSource === 'sonarr' ? sonarrInstances : radarrInstances;
+    return sourceColor(entry.serviceSource, sourceIndex(instances, entry.instanceId), 'badge');
+  });
 
   const displayTitle = $derived(
     entry.type === 'episode' && entry.metadata?.seriesTitle
@@ -102,7 +90,6 @@
   function computeBorderClass(status: MediaStatus): string {
     if (status === 'downloaded') return 'border-l-success';
     if (status === 'missing') return 'border-l-error';
-    if (status === 'queued') return 'border-l-secondary';
     if (status === 'upcoming') return 'border-l-info';
     if (status === 'error') return 'border-l-error';
     return 'border-l-base-300';
