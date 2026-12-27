@@ -1,5 +1,5 @@
 <div class="overflow-x-auto">
-  <div class="min-w-[800px]">
+  <div class="min-w-[800px] {showCovers ? 'max-md:min-w-[1120px]' : ''}">
     <!-- Day headers -->
     <div class="grid grid-cols-7 mb-1">
       {#each dayHeaders as header}
