@@ -1,4 +1,4 @@
-export type MediaStatus = 'downloaded' | 'missing' | 'upcoming' | 'unmonitored' | 'error' | 'queued';
+export type MediaStatus = 'downloaded' | 'missing' | 'upcoming' | 'error';
 
 export interface CalendarEntry {
   title: string;
@@ -41,8 +41,13 @@ const BASE = '/api';
  * Fetch calendar data for a given month.
  * @param month - YYYY-MM format
  * @param tz - IANA timezone name used to group entries by local day
+ * @param signal - abort signal for cancelled requests
  */
-export async function fetchCalendar(month: string, tz: string): Promise<CalendarResponse> {
+export async function fetchCalendar(
+  month: string,
+  tz: string,
+  signal?: AbortSignal,
+): Promise<CalendarResponse> {
   // DEMO mode: deterministic mock data, no network — dynamic import allows Vite
   // to tree-shake the entire demo-calendar module from production builds
   if (import.meta.env.VITE_DEMO) {
@@ -51,7 +56,7 @@ export async function fetchCalendar(month: string, tz: string): Promise<Calendar
   }
 
   // PRODUCTION: fetch from server
-  const res = await fetch(`${BASE}/calendar?month=${month}&tz=${encodeURIComponent(tz)}`);
+  const res = await fetch(`${BASE}/calendar?month=${month}&tz=${encodeURIComponent(tz)}`, { signal });
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: 'Unknown error' }));

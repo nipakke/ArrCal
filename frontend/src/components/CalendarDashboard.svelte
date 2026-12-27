@@ -8,14 +8,22 @@
         <div class="flex items-center gap-3 text-xs opacity-60">
           {#each sonarrInstances as inst}
             <span class="flex items-center gap-1">
-              <span class="inline-block w-2 h-2 rounded-full {inst.enabled ? 'bg-success' : 'bg-base-300'}"></span>
+              <span
+                class="inline-block w-2 h-2 rounded-full {inst.error ? 'bg-error' : inst.enabled ? 'bg-success' : 'bg-base-300'}"
+                aria-hidden="true"
+              ></span>
               {inst.label ?? 'Sonarr'}
+              <span class="sr-only">{inst.error ? 'error' : inst.enabled ? 'enabled' : 'disabled'}</span>
             </span>
           {/each}
           {#each radarrInstances as inst}
             <span class="flex items-center gap-1">
-              <span class="inline-block w-2 h-2 rounded-full {inst.enabled ? 'bg-success' : 'bg-base-300'}"></span>
+              <span
+                class="inline-block w-2 h-2 rounded-full {inst.error ? 'bg-error' : inst.enabled ? 'bg-success' : 'bg-base-300'}"
+                aria-hidden="true"
+              ></span>
               {inst.label ?? 'Radarr'}
+              <span class="sr-only">{inst.error ? 'error' : inst.enabled ? 'enabled' : 'disabled'}</span>
             </span>
           {/each}
         </div>
@@ -31,7 +39,6 @@
     {radarrInstances}
     {sonarrInstances}
     isTodayMonth={currentMonth === today.slice(0, 7)}
-    isFetching={query.isFetching}
     onMonthChange={handleMonthChange}
     onSettingsChange={handleSettingsChange}
   />
@@ -50,7 +57,14 @@
   {#if query.isError}
     <div class="alert alert-error mb-4">
       <span>{query.error?.message ?? 'Failed to load calendar'}</span>
-      <button onclick={() => query.refetch()} class="btn btn-sm btn-ghost">Retry</button>
+      <button onclick={retry} class="btn btn-sm btn-ghost">Retry</button>
+    </div>
+  {/if}
+
+  {#if query.isLoading}
+    <div class="flex items-center gap-2 text-sm opacity-60 mb-2" role="status">
+      <span class="loading loading-spinner loading-xs"></span>
+      Loading…
     </div>
   {/if}
 
@@ -72,11 +86,22 @@
       </p>
     </div>
   {:else}
-    <!-- Calendar / Agenda -->
+    <!-- Calendar / Agenda (the agenda would claim "no entries" before data arrives) -->
     {#if settings.value.view === 'month'}
-      <CalendarGrid cells={filteredCells} {today} {currentMonth} />
-    {:else}
-      <AgendaView cells={filteredCells} />
+      <CalendarGrid
+        cells={filteredCells}
+        {today}
+        {currentMonth}
+        {radarrInstances}
+        {sonarrInstances}
+      />
+    {:else if query.data}
+      <AgendaView
+        cells={filteredCells}
+        {today}
+        {radarrInstances}
+        {sonarrInstances}
+      />
     {/if}
 
     <!-- Legend -->
@@ -86,13 +111,13 @@
       <div class="flex items-center gap-8 flex-wrap">
         {#each sonarrInstances as inst, i}
           <span class="flex items-center gap-1.5">
-            <span class="inline-block w-0 h-4 border-l-[3px] {sonarrShade(i)}"></span>
+            <span class="inline-block w-0 h-4 border-l-[3px] {sourceColor('sonarr', i, 'legend')}"></span>
             {inst.label ?? 'Sonarr'}
           </span>
         {/each}
         {#each radarrInstances as inst, i}
           <span class="flex items-center gap-1.5">
-            <span class="inline-block w-0 h-4 border-l-[3px] {radarrShade(i)}"></span>
+            <span class="inline-block w-0 h-4 border-l-[3px] {sourceColor('radarr', i, 'legend')}"></span>
             {inst.label ?? 'Radarr'}
           </span>
         {/each}
@@ -110,10 +135,6 @@
           Missing
         </span>
         <span class="flex items-center gap-1.5">
-          <span class="inline-block w-0 h-4 border-l-[3px] border-l-secondary"></span>
-          Queued
-        </span>
-        <span class="flex items-center gap-1.5">
           <span class="inline-block w-0 h-4 border-l-[3px] border-l-info"></span>
           Upcoming
         </span>
@@ -124,30 +145,52 @@
 </div>
 
 <script lang="ts">
-  import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
-  import { fetchCalendar, type CalendarCell, type CalendarEntry, type InstanceStatus } from '../lib/api.js';
+  import { createQuery } from '@tanstack/svelte-query';
+  import {
+    fetchCalendar,
+    type CalendarCell,
+    type CalendarEntry,
+    type CalendarResponse,
+    type InstanceStatus,
+  } from '../lib/api.js';
+  import { buildEmptyCalendarCells } from '../lib/calendar.js';
   import { getConfig, type ArrConfig } from '../lib/config.js';
+  import {
+    DEFAULT_SETTINGS,
+    normalizeSettings,
+    type ServiceFilter,
+    type Settings,
+    type StatusFilter,
+  } from '../lib/settings.js';
+  import { sourceColor } from '../lib/sourceColor.js';
   import { useLocalStorage } from '../lib/useLocalStorage.svelte.js';
+  import { useToday } from '../lib/useToday.svelte.js';
   import AgendaView from './AgendaView.svelte';
   import CalendarGrid from './CalendarGrid.svelte';
   import CalendarTopBar from './CalendarTopBar.svelte';
-  import { type ServiceFilter, type StatusFilter, type Settings } from './SettingsDropdown.svelte';
 
-  function dateToday(): string {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  function ymToday(): string {
-    return dateToday().slice(0, 7);
-  }
+  const todayState = useToday();
+  let today = $derived(todayState.value);
+  // null follows today, so an open tab moves to the new month by itself.
+  let selectedMonth = $state<string | null>(null);
+  let currentMonth = $derived(selectedMonth ?? today.slice(0, 7));
 
   let config: ArrConfig = $state({ radarr: [], sonarr: [] });
-  let currentMonth = $state(ymToday());
-  let settings = useLocalStorage<Settings>('arrcal:settings', { view: 'month', service: 'all', status: 'all' });
+  let configStatus = $state<'loading' | 'loaded' | 'error'>('loading');
+  let settings = useLocalStorage<Settings>('arrcal:settings', DEFAULT_SETTINGS, normalizeSettings);
+
+  async function loadConfig() {
+    configStatus = 'loading';
+    try {
+      config = await getConfig();
+      configStatus = 'loaded';
+    } catch {
+      configStatus = 'error';
+    }
+  }
 
   $effect(() => {
-    getConfig().then((c) => { config = c; });
+    void loadConfig();
   });
 
   function shiftMonth(base: string, delta: number): string {
@@ -161,18 +204,21 @@
 
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+  // Kept across months, so known instance errors stay visible while another month loads.
+  let services = $state.raw<CalendarResponse['services'] | null>(null);
+
   const query = createQuery(() => ({
     queryKey: ['calendar', currentMonth, tz] as const,
-    queryFn: ({ queryKey }) => fetchCalendar(queryKey[1], queryKey[2]),
-    placeholderData: keepPreviousData,
+    queryFn: async ({ queryKey, signal }) => {
+      const response = await fetchCalendar(queryKey[1], queryKey[2], signal);
+      services = response.services;
+      return response;
+    },
+    refetchInterval: 5 * 60 * 1000,
   }));
 
-  let radarrInstances = $derived<InstanceStatus[]>(
-    query.data?.services?.radarr ?? config.radarr
-  );
-  let sonarrInstances = $derived<InstanceStatus[]>(
-    query.data?.services?.sonarr ?? config.sonarr
-  );
+  let radarrInstances = $derived<InstanceStatus[]>(services?.radarr ?? config.radarr);
+  let sonarrInstances = $derived<InstanceStatus[]>(services?.sonarr ?? config.sonarr);
 
   let errors = $derived<{ id: string; label: string | null; error: string }[]>(
     [...radarrInstances, ...sonarrInstances]
@@ -181,51 +227,25 @@
   );
 
   let noServices = $derived(
-    radarrInstances.length === 0 && sonarrInstances.length === 0 && query.isFetched
+    services !== null && services.radarr.length === 0 && services.sonarr.length === 0
   );
 
-  let today = $derived(dateToday());
+  $effect(() => {
+    const service = settings.value.service;
+    if (service === 'all') return;
 
-  function blankCells(yearMonth: string): CalendarCell[] {
-    const [y, m] = yearMonth.split('-').map(Number);
-    const first = new Date(y, m - 1, 1);
-    const daysInMonth = new Date(y, m, 0).getDate();
-    const startPad = first.getDay();
-    const prevDays = new Date(y, m - 1, 0).getDate();
-    const cells: CalendarCell[] = [];
-
-    for (let i = startPad - 1; i >= 0; i--) {
-      const day = prevDays - i;
-      cells.push({
-        date: `${y}-${String(m - 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-        day,
-        entries: [],
-      });
+    if (services === null && configStatus !== 'loaded') return;
+    if (![...radarrInstances, ...sonarrInstances].some((instance) => instance.id === service)) {
+      settings.value = { ...settings.value, service: 'all' };
     }
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({
-        date: dateStr,
-        day: d,
-        entries: [],
-      });
-    }
-    const remaining = 42 - cells.length;
-    for (let d = 1; d <= remaining; d++) {
-      const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({
-        date: dateStr,
-        day: d,
-        entries: [],
-      });
-    }
-    return cells;
-  }
+  });
 
   let monthName = $derived(
     new Date(currentMonth + '-01T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
   );
-  let calendarData = $derived<CalendarCell[]>(query.data?.calendarCells ?? blankCells(currentMonth));
+  let calendarData = $derived<CalendarCell[]>(
+    query.data?.calendarCells ?? buildEmptyCalendarCells(currentMonth)
+  );
 
   function entryMatchesFilter(e: CalendarEntry, f: { service: ServiceFilter; status: StatusFilter }): boolean {
     if (f.service !== 'all' && e.instanceId !== f.service && e.serviceSource !== f.service) return false;
@@ -242,22 +262,16 @@
         })),
   );
 
-  const SONARR_SHADES = ['border-l-blue-800', 'border-l-blue-600', 'border-l-blue-400'];
-  const RADARR_SHADES = ['border-l-amber-800', 'border-l-amber-600', 'border-l-amber-400'];
-
-  function sonarrShade(i: number): string {
-    return SONARR_SHADES[i % SONARR_SHADES.length];
-  }
-
-  function radarrShade(i: number): string {
-    return RADARR_SHADES[i % RADARR_SHADES.length];
-  }
-
   function handleMonthChange(month: string) {
-    currentMonth = month;
+    selectedMonth = month === today.slice(0, 7) ? null : month;
   }
 
   function handleSettingsChange(s: Settings) {
     settings.value = s;
+  }
+
+  function retry() {
+    if (configStatus === 'error') void loadConfig();
+    void query.refetch();
   }
 </script>

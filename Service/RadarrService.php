@@ -6,6 +6,7 @@ namespace ArrCal\Service;
 
 use Psr\Http\Message\ResponseInterface;
 use React\Http\Browser;
+use React\Http\Message\ResponseException;
 use React\Promise\PromiseInterface;
 
 /**
@@ -189,22 +190,23 @@ final class RadarrService
                 return $data;
             },
             static function (\Throwable $error): never {
-                $message = $error->getMessage();
-
-                if (\str_contains($message, '401')) {
-                    throw new \RuntimeException('Radarr API error: 401 Unauthorized');
-                }
-
-                if (\str_contains($message, '403')) {
-                    throw new \RuntimeException('Radarr API error: 403 Forbidden');
-                }
-
-                if (\str_contains($message, '404')) {
-                    throw new \RuntimeException('Radarr API error: 404 Not Found');
+                if ($error instanceof ResponseException) {
+                    $response = $error->getResponse();
+                    throw new \RuntimeException(
+                        \sprintf(
+                            'Radarr API error: %d %s',
+                            $response->getStatusCode(),
+                            $response->getReasonPhrase(),
+                        ),
+                        $response->getStatusCode(),
+                        $error,
+                    );
                 }
 
                 throw new \RuntimeException(
-                    \sprintf('Radarr API error: %s', $message),
+                    \sprintf('Radarr API error: %s', $error->getMessage()),
+                    (int) $error->getCode(),
+                    $error,
                 );
             },
         );

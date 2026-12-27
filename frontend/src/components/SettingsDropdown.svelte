@@ -1,20 +1,11 @@
 <script lang="ts">
   import type { InstanceStatus } from '../lib/api.js';
-
-  export type ViewMode = 'month' | 'agenda';
-  export type ServiceFilter = 'all' | string;
-  export type StatusFilter = 'all' | 'downloaded' | 'missing' | 'queued' | 'upcoming';
-
-  export interface Settings {
-    view: ViewMode;
-    service: ServiceFilter;
-    status: StatusFilter;
-  }
+  import { DEFAULT_SETTINGS, type ServiceFilter, type Settings, type StatusFilter, type ViewMode } from '../lib/settings.js';
 
   let container: HTMLDetailsElement;
 
   let {
-    settings = { view: 'month', service: 'all', status: 'all' } as Settings,
+    settings = DEFAULT_SETTINGS,
     radarrInstances = [] as InstanceStatus[],
     sonarrInstances = [] as InstanceStatus[],
     onchange,
@@ -62,7 +53,6 @@
     { value: 'all', label: 'All statuses' },
     { value: 'downloaded', label: 'Downloaded' },
     { value: 'missing', label: 'Missing' },
-    { value: 'queued', label: 'Queued' },
     { value: 'upcoming', label: 'Upcoming' },
   ];
 

@@ -214,7 +214,6 @@ final class CalendarAggregator
                         $result['instanceLabel'],
                         $gridStart,
                         $gridEnd,
-                        $timezone,
                     ),
                 );
             } else {
@@ -407,7 +406,6 @@ final class CalendarAggregator
         ?string $instanceLabel = null,
         ?\DateTimeImmutable $gridStart = null,
         ?\DateTimeImmutable $gridEnd = null,
-        ?\DateTimeZone $timezone = null,
     ): array {
         $entries = [];
         $gridStartDate = $gridStart?->format('Y-m-d');
@@ -444,7 +442,6 @@ final class CalendarAggregator
                     $releaseType,
                     $instanceId,
                     $instanceLabel,
-                    $timezone,
                 );
             }
         }

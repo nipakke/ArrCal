@@ -11,7 +11,7 @@ Being in the queue does not mean downloading: records can also be paused, comple
 
 ## Open decisions
 
-- Build this at all? Recommendation: yes. Until then `phase-1-fixes` removes the empty "Queued" filter.
+- Build this at all? Recommendation: yes. The empty "Queued" filter is removed until then.
 
 ## Steps
 

@@ -1,6 +1,5 @@
 ---
 status: idea
-blocked-by: [phase-1-fixes]
 ---
 
 # Docker, CI and cleanup

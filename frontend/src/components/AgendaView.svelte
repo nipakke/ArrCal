@@ -1,7 +1,19 @@
 <script lang="ts">
-  import type { CalendarCell, CalendarEntry, MediaStatus } from '../lib/api.js';
+  import type { CalendarCell, CalendarEntry, InstanceStatus, MediaStatus } from '../lib/api.js';
+  import { addLocalDays } from '../lib/calendar.js';
+  import { sourceColor, sourceIndex } from '../lib/sourceColor.js';
 
-  let { cells = [] as CalendarCell[] }: { cells?: CalendarCell[] } = $props();
+  let {
+    cells = [] as CalendarCell[],
+    today,
+    radarrInstances = [] as InstanceStatus[],
+    sonarrInstances = [] as InstanceStatus[],
+  }: {
+    cells?: CalendarCell[];
+    today: string;
+    radarrInstances?: InstanceStatus[];
+    sonarrInstances?: InstanceStatus[];
+  } = $props();
 
   /** Days that have at least one entry, sorted chronologically. */
   const activeDays = $derived(
@@ -12,18 +24,9 @@
 
   // -------- helpers ---------------------------------------------------
 
-  function dateToday(): string {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
   function formatDateHeader(dateStr: string): string {
-    const today = dateToday();
     if (dateStr === today) return 'Today';
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const t = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-    if (dateStr === t) return 'Tomorrow';
+    if (dateStr === addLocalDays(today, 1)) return 'Tomorrow';
     const d = new Date(dateStr + 'T12:00:00');
     return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   }
@@ -72,30 +75,14 @@
   function borderClass(status: MediaStatus): string {
     if (status === 'downloaded') return 'border-l-success';
     if (status === 'missing') return 'border-l-error';
-    if (status === 'queued') return 'border-l-secondary';
     if (status === 'upcoming') return 'border-l-info';
     if (status === 'error') return 'border-l-error';
     return 'border-l-base-300';
   }
 
-  const SONARR_BG_SHADES = ['bg-blue-800/70', 'bg-blue-700/70', 'bg-blue-600/70', 'bg-blue-500/70'];
-  const RADARR_BG_SHADES = ['bg-amber-800/70', 'bg-amber-700/70', 'bg-amber-600/70', 'bg-amber-500/70'];
-
-  function hashInstanceId(id: string | undefined): number {
-    if (!id) return 0;
-    let hash = 0;
-    for (let i = 0; i < id.length; i++) {
-      hash = ((hash << 5) - hash) + id.charCodeAt(i);
-      hash |= 0;
-    }
-    return Math.abs(hash);
-  }
-
   function bgClass(entry: CalendarEntry): string {
-    const idx = hashInstanceId(entry.instanceId);
-    return entry.serviceSource === 'sonarr'
-      ? SONARR_BG_SHADES[idx % SONARR_BG_SHADES.length]
-      : RADARR_BG_SHADES[idx % RADARR_BG_SHADES.length];
+    const instances = entry.serviceSource === 'sonarr' ? sonarrInstances : radarrInstances;
+    return sourceColor(entry.serviceSource, sourceIndex(instances, entry.instanceId), 'agenda');
   }
 
   function entryKey(entry: CalendarEntry): string {
@@ -105,7 +92,7 @@
 
 <div class="divide-y divide-base-300">
   {#each activeDays as day}
-    {@const isToday = day.date === dateToday()}
+    {@const isToday = day.date === today}
     <section class="py-4 first:pt-0 last:pb-0 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : ''}">
       <!-- Date header -->
       <h3 class="text-sm font-semibold uppercase tracking-wider mb-3 px-1 {isToday ? 'text-primary' : 'opacity-60'}">

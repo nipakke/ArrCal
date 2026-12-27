@@ -12,7 +12,7 @@
     <div class="relative z-10 opacity-77 hover:opacity-100 transition-all duration-150 p-0.5">
     <div class="space-y-0.5">
       {#each entries as entry}
-        <EntryBadge {entry} />
+        <EntryBadge {entry} {radarrInstances} {sonarrInstances} />
       {/each}
     </div>
   </div>
@@ -20,12 +20,20 @@
 
 <script lang="ts">
   import EntryBadge from './EntryBadge.svelte';
-  import type { CalendarCell as CalendarCellType, CalendarEntry } from '../lib/api.js';
+  import type { CalendarCell as CalendarCellType, CalendarEntry, InstanceStatus } from '../lib/api.js';
 
-  let { cell, today = '', currentMonth = '' }: {
+  let {
+    cell,
+    today = '',
+    currentMonth = '',
+    radarrInstances = [] as InstanceStatus[],
+    sonarrInstances = [] as InstanceStatus[],
+  }: {
     cell: CalendarCellType;
     today?: string;
     currentMonth?: string;
+    radarrInstances?: InstanceStatus[];
+    sonarrInstances?: InstanceStatus[];
   } = $props();
 
   const isToday = $derived(cell.date === today);
