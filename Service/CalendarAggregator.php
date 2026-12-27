@@ -37,9 +37,9 @@ final class CalendarAggregator
      * covered. The fetch range does not depend on the request timezone, which
      * keeps cached records shared across timezones.
      *
-     * @return PromiseInterface<array{calendarCells: array<int, array{date: string, day: int, entries: array}>, services: array{radarr: array<int, array{id: string, label: string|null, enabled: bool, url: string|null, error: string|null}>, sonarr: array<int, array{id: string, label: string|null, enabled: bool, url: string|null, error: string|null}>}}>
+     * @return PromiseInterface<array{calendarCells: array<int, array{date: string, day: int, entries: array}>, services: array{radarr: array<int, array{id: string, label: string|null, enabled: bool, url: string|null, error: string|null, fetchedAt: string|null, refreshing: bool}>, sonarr: array<int, array{id: string, label: string|null, enabled: bool, url: string|null, error: string|null, fetchedAt: string|null, refreshing: bool}>}}>
      */
-    public function getCalendar(\DateTimeImmutable $monthStart, \DateTimeZone $timezone): PromiseInterface
+    public function getCalendar(\DateTimeImmutable $monthStart, \DateTimeZone $timezone, bool $refresh = false): PromiseInterface
     {
         $utc = new \DateTimeZone('UTC');
         $monthStart = new \DateTimeImmutable($monthStart->format('Y-m-01'), $utc);
@@ -59,6 +59,7 @@ final class CalendarAggregator
                 $gridStart,
                 $gridEnd,
                 $timezone,
+                $refresh,
             );
         }
 
@@ -68,7 +69,7 @@ final class CalendarAggregator
             );
         }
 
-        /** @var PromiseInterface<array<int, array{instance: ArrInstance, entries: list<CalendarEntry>, error: string|null}>> $all */
+        /** @var PromiseInterface<array<int, array{instance: ArrInstance, entries: list<CalendarEntry>, error: string|null, fetchedAt: int|null, refreshing: bool}>> $all */
         $all = \React\Promise\all($promises);
 
         return $all->then(function (array $results) use ($monthStart): array {
@@ -77,7 +78,7 @@ final class CalendarAggregator
     }
 
     /**
-     * @return PromiseInterface<array{instance: ArrInstance, entries: list<CalendarEntry>, error: string|null}>
+     * @return PromiseInterface<array{instance: ArrInstance, entries: list<CalendarEntry>, error: string|null, fetchedAt: int|null, refreshing: bool}>
      */
     private function buildSourcePromise(
         CalendarSource $source,
@@ -86,6 +87,7 @@ final class CalendarAggregator
         \DateTimeImmutable $gridStart,
         \DateTimeImmutable $gridEnd,
         \DateTimeZone $timezone,
+        bool $refresh,
     ): PromiseInterface {
         $instance = $source->getInstance();
 
@@ -94,17 +96,25 @@ final class CalendarAggregator
                 'instance' => $instance,
                 'entries' => [],
                 'error' => $instance->error,
+                'fetchedAt' => null,
+                'refreshing' => false,
             ]);
         }
 
         $mapper = $source->getMapper();
 
-        return $source->fetch($start, $end)->then(
-            function (array $records) use ($instance, $mapper, $gridStart, $gridEnd, $timezone): array {
+        return $source->fetch($start, $end, $refresh)->then(
+            function (array $result) use ($instance, $mapper, $gridStart, $gridEnd, $timezone): array {
+                $records = $result['records'];
+
                 return [
                     'instance' => $instance,
-                    'entries' => $mapper->toEntries($records, $instance, $gridStart, $gridEnd, $timezone),
-                    'error' => null,
+                    'entries' => $records === []
+                        ? []
+                        : $mapper->toEntries($records, $instance, $gridStart, $gridEnd, $timezone),
+                    'error' => $result['error'],
+                    'fetchedAt' => $result['fetchedAt'],
+                    'refreshing' => $result['refreshing'],
                 ];
             },
         )->catch(function (\Throwable $error) use ($instance): array {
@@ -115,12 +125,14 @@ final class CalendarAggregator
                 'instance' => $instance,
                 'entries' => [],
                 'error' => $error->getMessage(),
+                'fetchedAt' => null,
+                'refreshing' => false,
             ];
         });
     }
 
     /**
-     * @param  array<int, array{instance: ArrInstance, entries: list<CalendarEntry>, error: string|null}>  $results
+     * @param  array<int, array{instance: ArrInstance, entries: list<CalendarEntry>, error: string|null, fetchedAt: int|null, refreshing: bool}>  $results
      * @return array{calendarCells: array, services: array{radarr: array, sonarr: array}}
      */
     private function processResults(array $results, \DateTimeImmutable $monthStart): array
@@ -133,12 +145,16 @@ final class CalendarAggregator
 
         foreach ($results as $result) {
             $instance = $result['instance'];
+            $fetchedAt = $result['fetchedAt'];
+
             $services[$instance->type->value][] = [
                 'id' => $instance->id,
                 'label' => $instance->label,
                 'enabled' => $instance->isEnabled(),
                 'url' => $instance->publicUrl,
                 'error' => $result['error'],
+                'fetchedAt' => $fetchedAt === null ? null : \gmdate('Y-m-d\TH:i:s\Z', $fetchedAt),
+                'refreshing' => $result['refreshing'],
             ];
 
             $entries = \array_merge($entries, $result['entries']);

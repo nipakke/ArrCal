@@ -16,10 +16,13 @@ final class CacheStore
 
     private readonly int $defaultTtl;
 
+    /** @var \Closure(): int */
+    private readonly \Closure $clock;
+
     /** @var array<string, array{value: mixed, expires: int}> */
     private array $entries = [];
 
-    public function __construct(?int $ttl = null)
+    public function __construct(?int $ttl = null, ?callable $clock = null)
     {
         if ($ttl === null) {
             $env = \getenv('CACHE_TTL');
@@ -27,11 +30,19 @@ final class CacheStore
         }
 
         $this->defaultTtl = $ttl;
+        $this->clock = $clock !== null
+            ? \Closure::fromCallable($clock)
+            : static fn (): int => \time();
+    }
+
+    public function getTtl(): int
+    {
+        return $this->defaultTtl;
     }
 
     public function get(string $key): mixed
     {
-        if ($this->defaultTtl === 0) {
+        if ($this->defaultTtl <= 0) {
             return null;
         }
 
@@ -48,9 +59,11 @@ final class CacheStore
         return $entry['value'];
     }
 
-    public function set(string $key, mixed $value): void
+    public function set(string $key, mixed $value, ?int $ttl = null): void
     {
-        if ($this->defaultTtl <= 0) {
+        $ttl ??= $this->defaultTtl;
+
+        if ($this->defaultTtl <= 0 || $ttl <= 0) {
             return;
         }
 
@@ -58,7 +71,7 @@ final class CacheStore
         unset($this->entries[$key]);
         $this->entries[$key] = [
             'value' => $value,
-            'expires' => time() + $this->defaultTtl,
+            'expires' => ($this->clock)() + $ttl,
         ];
 
         while (\count($this->entries) > self::MAX_ENTRIES) {
@@ -71,7 +84,7 @@ final class CacheStore
 
     private function purgeExpired(): void
     {
-        $now = time();
+        $now = ($this->clock)();
 
         foreach ($this->entries as $key => $entry) {
             if ($entry['expires'] < $now) {

@@ -49,6 +49,9 @@
       <span class="flex items-center gap-2">
         <span class="inline-block w-2 h-2 rounded-full bg-error shrink-0"></span>
         {err.label ?? err.id}: {err.error}
+        {#if err.fetchedAt}
+          <span class="opacity-80">showing data from {formatFetchedAt(err.fetchedAt, today)}</span>
+        {/if}
       </span>
     </div>
   {/each}
@@ -151,9 +154,9 @@
     type CalendarCell,
     type CalendarEntry,
     type CalendarResponse,
-    type InstanceStatus,
+    type ServiceStatus,
   } from '../lib/api.js';
-  import { buildEmptyCalendarCells } from '../lib/calendar.js';
+  import { buildEmptyCalendarCells, formatLocalDate } from '../lib/calendar.js';
   import { getConfig, type ArrConfig } from '../lib/config.js';
   import {
     DEFAULT_SETTINGS,
@@ -214,17 +217,43 @@
       services = response.services;
       return response;
     },
-    refetchInterval: 5 * 60 * 1000,
+    refetchInterval: ({ state }) => {
+      const current = state.status === 'success' ? state.data?.services : undefined;
+      const refreshing = [...(current?.radarr ?? []), ...(current?.sonarr ?? [])].some((inst) => inst.refreshing);
+      return refreshing ? 2_000 : 5 * 60 * 1000;
+    },
   }));
 
-  let radarrInstances = $derived<InstanceStatus[]>(services?.radarr ?? config.radarr);
-  let sonarrInstances = $derived<InstanceStatus[]>(services?.sonarr ?? config.sonarr);
-
-  let errors = $derived<{ id: string; label: string | null; error: string }[]>(
-    [...radarrInstances, ...sonarrInstances]
-      .filter((inst): inst is InstanceStatus & { error: string } => inst.error !== null)
-      .map((inst) => ({ id: inst.id, label: inst.label, error: inst.error! }))
+  let radarrInstances = $derived<ServiceStatus[]>(
+    services?.radarr ??
+      config.radarr.map((instance) => ({ ...instance, fetchedAt: null, refreshing: false })),
   );
+  let sonarrInstances = $derived<ServiceStatus[]>(
+    services?.sonarr ??
+      config.sonarr.map((instance) => ({ ...instance, fetchedAt: null, refreshing: false })),
+  );
+
+  let errors = $derived<
+    { id: string; label: string | null; error: string; fetchedAt: string | null }[]
+  >(
+    [...radarrInstances, ...sonarrInstances]
+      .filter((inst): inst is ServiceStatus & { error: string } => inst.error !== null)
+      .map((inst) => ({
+        id: inst.id,
+        label: inst.label,
+        error: inst.error,
+        fetchedAt: inst.fetchedAt,
+      })),
+  );
+
+  function formatFetchedAt(fetchedAt: string, todayValue: string): string {
+    const date = new Date(fetchedAt);
+    if (Number.isNaN(date.getTime())) return fetchedAt;
+
+    const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    const localDate = formatLocalDate(date);
+    return localDate === todayValue ? time : `${localDate} ${time}`;
+  }
 
   let noServices = $derived(
     services !== null && services.radarr.length === 0 && services.sonarr.length === 0

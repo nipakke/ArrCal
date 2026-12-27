@@ -27,11 +27,16 @@ export interface InstanceStatus {
   error: string | null;
 }
 
+export interface ServiceStatus extends InstanceStatus {
+  fetchedAt: string | null;
+  refreshing: boolean;
+}
+
 export interface CalendarResponse {
   calendarCells: CalendarCell[];
   services: {
-    radarr: InstanceStatus[];
-    sonarr: InstanceStatus[];
+    radarr: ServiceStatus[];
+    sonarr: ServiceStatus[];
   };
 }
 

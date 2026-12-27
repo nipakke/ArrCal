@@ -19,6 +19,7 @@ use React\Promise\PromiseInterface;
  * Query parameters:
  *   - month=2026-06  (YYYY-MM, defaults to the current month)
  *   - tz=America%2FNew_York  (IANA timezone, defaults to UTC)
+ *   - refresh=1  (bypasses caches and waits for upstream)
  */
 final class CalendarApiHandler
 {
@@ -40,7 +41,9 @@ final class CalendarApiHandler
             return \React\Promise\resolve($monthStart);
         }
 
-        return $this->aggregator->getCalendar($monthStart, $timezone)
+        $refresh = ($params['refresh'] ?? null) === '1';
+
+        return $this->aggregator->getCalendar($monthStart, $timezone, $refresh)
             ->then(
                 fn (array $result): Response => $this->jsonResponse($result),
                 fn (\Throwable $e): Response => $this->errorResponse($e),
