@@ -8,21 +8,22 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 ## Ownership
 
 - `Handler/` parses the request and builds the response.
-- `Service/CalendarAggregator.php` owns fetching across instances, caching, merging and the calendar grid.
-- `Service/RadarrService.php` and `Service/SonarrService.php` own upstream HTTP and turn its errors into `RuntimeException`.
-- `Domain/` named constructors (`CalendarEntry::fromRadarrResponse()`, `fromSonarrResponse()`) map raw upstream records.
+- `Service/CalendarAggregator.php` owns fetching across instances, caching trimmed records, merging and the calendar grid.
+- `Service/ArrClient.php` owns upstream HTTP and turns its errors into `RuntimeException`.
+- `Service/RadarrMapper.php` and `Service/SonarrMapper.php` turn raw upstream JSON into trimmed records and then `CalendarEntry` values, chosen by instance type in `CalendarAggregator`.
+- `Domain/` holds `CalendarEntry`, `ArrInstance`, media enums and the trimmed `MovieRecord`/`EpisodeRecord` values.
 - `Kernel/ServerKernel.php` owns wiring, routes and middleware.
 
 ## Instances
 
-- `InstanceConfig` is the only parser of numbered instance variables and the only validator. It returns `ArrInstance` values; services take the `Browser` and an `ArrInstance`.
-- One failing instance must not fail the whole calendar. Turn its rejection into empty data plus an error that ends up in `services[*].error` (see `CalendarAggregator`).
-- Call upstream APIs with the internal URL. Anything sent to the browser uses the public URL, which `InstanceConfig` resolves by falling back to the internal one.
+- `InstanceConfig` is the only parser of numbered instance variables and the only validator. It returns `ArrInstance` values; `CalendarAggregator` passes each to `ArrClient` and to the mapper for its type.
+- One failing instance must not fail the whole calendar. Turn its rejection or mapping error into empty data plus an error that ends up in `services[*].error` (see `CalendarAggregator`).
+- Call upstream APIs with the internal URL. Anything sent to the browser uses the public URL, which `InstanceConfig` resolves by falling back to the internal one. Service status `url` is the public URL only, null when the URL is invalid.
 
 ## Upstream calls and cache
 
-- Make upstream calls through the injected ReactPHP `Browser` and return promises. Never block the event loop with `sleep`, curl or synchronous HTTP. Reading local static files with `file_get_contents` is the one accepted exception.
-- Go through `CalendarAggregator::fetchWithCache()`, which keys by `service:instanceId:start:end`. Give a new upstream endpoint its own service name.
+- Make upstream calls through the ReactPHP `Browser` injected into `ArrClient` and return promises. Never block the event loop with `sleep`, curl or synchronous HTTP. Reading local static files with `file_get_contents` is the one accepted exception.
+- Go through `CalendarAggregator::fetchWithCache()`, which keys by `service:instanceId:start:end` and caches trimmed records. Give a new upstream endpoint its own service name.
 - Failures are not cached. Never store one under the normal `CACHE_TTL`.
 
 ## API contract
@@ -37,7 +38,7 @@ description: Use when changing the PHP backend (bin/server, Kernel/, Handler/, S
 
 ## Add a media status
 
-1. Add the case and label in `Domain/MediaStatus.php`, and produce it in the `CalendarEntry` constructors.
+1. Add the case and label in `Domain/MediaStatus.php`, and produce it in `RadarrMapper` or `SonarrMapper`.
 2. Add it to `MediaStatus` in `frontend/src/lib/api.ts` and to the labels in `demo-calendar.ts`.
 3. Map its colour in both `EntryBadge.svelte` and `AgendaView.svelte`.
 4. Add it to `STATUS_VALUES` in `frontend/src/lib/settings.ts` and to the status filter in `SettingsDropdown.svelte`.
