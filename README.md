@@ -99,9 +99,12 @@ SONARR_2_PUBLIC_URL=https://sonarr-anime.example.com
 
 ## Development
 
+[mise](https://mise.jdx.dev) installs PHP, Composer, Node, pnpm and dekit. On Debian/Ubuntu it also installs the packages PHP needs to compile (asks for sudo); on other systems install the [vfox-php requirements](https://github.com/jdx/vfox-php#requirements) first.
+
 ```bash
-pnpm install
-pnpm dev            # PHP server + Vite HMR, concurrently
+mise trust && mise bootstrap   # first-time setup, including dependencies
+pnpm dev                       # PHP server + Vite HMR in the dekit UI
+dekit down                     # stop; tasks keep running after you close the UI
 ```
 
 Open **http://localhost:5173** — Vite proxies `/api/*` to PHP.
@@ -109,7 +112,7 @@ Open **http://localhost:5173** — Vite proxies `/api/*` to PHP.
 ### Radarr + Sonarr (dev dependencies)
 
 ```bash
-docker compose -f docker-compose.dev.yml up -d
+dekit start arr/radarr arr/sonarr   # also: arr/radarr-4k, arr/sonarr-anime
 ```
 
 Radarr on `:7878`, Sonarr on `:8989`. Configure API keys in `.env` (see `.env.example`).

@@ -4,7 +4,7 @@
   "version": "1.1.1",
   "private": true,
   "scripts": {
-    "dev": "concurrently --names \"php,svelte\" --prefix-colors \"yellow,cyan\" \"pnpm dev:php\" \"pnpm dev:frontend\"",
+    "dev": "dekit up && dekit attach",
     "dev:php": "nodemon",
     "dev:frontend": "pnpm --filter arrcal-frontend dev",
     "dev:js": "pnpm dev:frontend",
@@ -15,7 +15,6 @@
   },
   "devDependencies": {
     "bumpp": "^11.1.0",
-    "concurrently": "^9.2.3",
     "nodemon": "^3.1.0"
   }
 }

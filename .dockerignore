@@ -30,6 +30,8 @@ package-lock.json
 
 # Dev tooling
 nodemon.json
+dekit.yaml
+mise.toml
 Makefile
 
 # Test & analysis config
