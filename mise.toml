@@ -1,0 +1,33 @@
+[tools]
+php = "8.5" # also installs Composer
+node = "22"
+pnpm = "12"
+dekit = "0.12"
+
+# mise compiles PHP from source on Linux; these are its build dependencies.
+[bootstrap.packages]
+"apt:autoconf" = "latest"
+"apt:bison" = "latest"
+"apt:build-essential" = "latest"
+"apt:libbz2-dev" = "latest"
+"apt:libcurl4-openssl-dev" = "latest"
+"apt:libfreetype6-dev" = "latest"
+"apt:libgmp-dev" = "latest"
+"apt:libicu-dev" = "latest"
+"apt:libjpeg-dev" = "latest"
+"apt:libonig-dev" = "latest"
+"apt:libpng-dev" = "latest"
+"apt:libreadline-dev" = "latest"
+"apt:libsodium-dev" = "latest"
+"apt:libsqlite3-dev" = "latest"
+"apt:libssl-dev" = "latest"
+"apt:libwebp-dev" = "latest"
+"apt:libxml2-dev" = "latest"
+"apt:libzip-dev" = "latest"
+"apt:pkg-config" = "latest"
+"apt:re2c" = "latest"
+"apt:zlib1g-dev" = "latest"
+
+[tasks.bootstrap]
+description = "Install pnpm and Composer dependencies"
+run = "pnpm install"
