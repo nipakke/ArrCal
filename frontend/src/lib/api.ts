@@ -1,6 +1,6 @@
 import { ApiError, parseRetryAfter } from './calendarRequest.js';
 
-export type MediaStatus = 'downloaded' | 'missing' | 'upcoming' | 'error';
+export type MediaStatus = 'downloaded' | 'downloading' | 'queued' | 'missing' | 'upcoming' | 'error';
 
 export type ReleaseType = 'cinema' | 'digital' | 'physical';
 

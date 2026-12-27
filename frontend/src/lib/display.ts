@@ -18,6 +18,18 @@ export const STATUS_DISPLAY: Record<MediaStatus, StatusDisplay> = {
     textClass: 'text-success',
     iconPaths: [CIRCLE, 'm8.5 12.5 2.5 2.5 4.5-5'],
   },
+  downloading: {
+    label: 'Downloading',
+    borderClass: 'border-l-primary',
+    textClass: 'text-primary',
+    iconPaths: [CIRCLE, 'M12 7v9', 'm8.5 12.5 3.5 3.5 3.5-3.5'],
+  },
+  queued: {
+    label: 'Queued',
+    borderClass: 'border-l-secondary',
+    textClass: 'text-secondary',
+    iconPaths: [CIRCLE, 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
+  },
   missing: {
     label: 'Missing',
     borderClass: 'border-l-error',

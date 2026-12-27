@@ -46,7 +46,7 @@ const GENRES = [
   'Adventure',
 ] as const;
 
-const STATUS_POOL: MediaStatus[] = ['downloaded', 'upcoming', 'missing'];
+const STATUS_POOL: MediaStatus[] = ['downloaded', 'downloading', 'queued', 'upcoming', 'missing'];
 
 const DEMO_SERVICES = [
   { id: 'radarr-hd', type: 'radarr', label: 'HD Movies' },

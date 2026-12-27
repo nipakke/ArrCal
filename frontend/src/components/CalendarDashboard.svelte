@@ -191,6 +191,7 @@
 
   const STALE_TIME = 60_000;
   const ACTIVE_REFETCH_INTERVAL = 2_000;
+  const QUEUE_REFETCH_INTERVAL = 30_000;
   const IDLE_REFETCH_INTERVAL = 5 * 60 * 1000;
 
   const todayState = useToday();
@@ -270,7 +271,9 @@
         return IDLE_REFETCH_INTERVAL;
       }
       const refreshing = state.data.services.some((inst) => inst.refreshing);
-      return refreshing ? ACTIVE_REFETCH_INTERVAL : IDLE_REFETCH_INTERVAL;
+      if (refreshing) return ACTIVE_REFETCH_INTERVAL;
+      const inQueue = state.data.entries.some((e) => e.status === 'queued' || e.status === 'downloading');
+      return inQueue ? QUEUE_REFETCH_INTERVAL : IDLE_REFETCH_INTERVAL;
     },
     refetchOnWindowFocus: () => requester.canAutoRefetch(),
     refetchOnReconnect: () => requester.canAutoRefetch(),

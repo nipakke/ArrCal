@@ -40,8 +40,8 @@
         <span class="h-px flex-1 bg-primary" aria-hidden="true"></span>
       </div>
     {:else}
-      {@const cell = item.cell}
-      {@const isToday = cell.date === today}
+      {const cell = $derived(item.cell)}
+      {const isToday = $derived(cell.date === today)}
       <section class="py-4 first:pt-0 last:pb-0 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : ''}">
         <!-- Date header -->
         <h3 class="text-sm font-semibold uppercase tracking-wider mb-3 px-1 {isToday ? 'text-primary' : 'opacity-60'}">

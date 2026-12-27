@@ -3,7 +3,7 @@ export const SETTINGS_KEY = 'arrcal:settings';
 export const VIEW_VALUES = ['month', 'agenda'] as const;
 export type ViewMode = (typeof VIEW_VALUES)[number];
 
-export const STATUS_VALUES = ['all', 'downloaded', 'missing', 'upcoming', 'error'] as const;
+export const STATUS_VALUES = ['all', 'downloaded', 'downloading', 'queued', 'missing', 'upcoming', 'error'] as const;
 export type StatusFilter = (typeof STATUS_VALUES)[number];
 
 export const WEEK_START_VALUES = ['auto', 'sunday', 'monday'] as const;
