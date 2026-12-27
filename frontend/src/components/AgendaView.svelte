@@ -51,23 +51,20 @@
         <!-- Entries for this day -->
         <div class="space-y-1.5">
           {#each cell.entries as entry (entry.id)}
-            <!-- The fixed source colours need dark-theme text and icons in every theme. -->
-            <div data-theme="dracula" class="bg-base-100 text-base-content rounded-r-lg">
-              {#if entry.url}
-                <a
-                  href={entry.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="flex items-start gap-3 px-3 py-2.5 border-l-[3px] no-underline rounded-r-lg transition-all duration-150 hover:brightness-125 {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}"
-                >
-                  {@render entryBody(entry)}
-                </a>
-              {:else}
-                <div class="flex items-start gap-3 px-3 py-2.5 border-l-[3px] rounded-r-lg {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}">
-                  {@render entryBody(entry)}
-                </div>
-              {/if}
-            </div>
+            {#if entry.url}
+              <a
+                href={entry.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex items-start gap-3 px-3 py-2.5 border-l-[3px] no-underline rounded-r-lg transition-all duration-150 hover:brightness-125 {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}"
+              >
+                {@render entryBody(entry)}
+              </a>
+            {:else}
+              <div class="flex items-start gap-3 px-3 py-2.5 border-l-[3px] rounded-r-lg {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}">
+                {@render entryBody(entry)}
+              </div>
+            {/if}
           {/each}
         </div>
       </section>

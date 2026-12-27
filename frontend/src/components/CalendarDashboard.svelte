@@ -245,15 +245,6 @@
     service: storedSettings.value.service ?? 'all',
     status: storedSettings.value.status ?? 'all',
     weekStart: storedSettings.value.weekStart ?? 'auto',
-    theme: storedSettings.value.theme ?? 'dark',
-  });
-
-  const prefersDark = new MediaQuery('prefers-color-scheme: dark');
-
-  $effect(() => {
-    const { theme } = effectiveSettings;
-    const dark = theme === 'dark' || (theme === 'system' && prefersDark.current);
-    document.documentElement.dataset.theme = dark ? 'dracula' : 'light';
   });
 
   let weekStart = $derived(resolveWeekStart(effectiveSettings.weekStart));

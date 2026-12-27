@@ -94,23 +94,6 @@
         </label>
       {/each}
     </fieldset>
-
-    <fieldset class="flex flex-col gap-0.5 border-t border-base-300 pt-1 mt-1">
-      <legend class="text-xs font-semibold uppercase opacity-40 px-2 pt-1 pb-0.5">Theme</legend>
-      {#each themes as t}
-        <label class="flex items-center gap-2 w-full text-sm max-md:text-base max-md:min-h-11 px-3 py-1.5 rounded hover:bg-base-300 transition-colors cursor-pointer">
-          <input
-            type="radio"
-            class="radio radio-xs radio-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            name="arrcal-theme"
-            value={t.value}
-            checked={settings.theme === t.value}
-            onchange={() => select({ theme: t.value })}
-          />
-          <span>{t.label}</span>
-        </label>
-      {/each}
-    </fieldset>
   </div>
 </details>
 
@@ -123,7 +106,6 @@
     type ServiceFilter,
     type Settings,
     type StatusFilter,
-    type ThemeSetting,
     type ViewMode,
     type WeekStartSetting,
   } from '../lib/settings.js';
@@ -211,12 +193,6 @@
     { value: 'auto', label: 'Automatic' },
     { value: 'sunday', label: 'Sunday' },
     { value: 'monday', label: 'Monday' },
-  ];
-
-  const themes: { value: ThemeSetting; label: string }[] = [
-    { value: 'dark', label: 'Dark' },
-    { value: 'light', label: 'Light' },
-    { value: 'system', label: 'System' },
   ];
 
   let serviceOptions = $derived<{ value: ServiceFilter; label: string }[]>([

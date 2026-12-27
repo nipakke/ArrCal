@@ -10,23 +10,20 @@
   </span>
 {/snippet}
 
-<!-- The fixed source colours need dark-theme text and icons in every theme. -->
-<div data-theme="dracula" class="bg-base-100 text-base-content">
-  {#if entry.url}
-    <a
-      href={entry.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      class="flex items-start gap-1 px-1.5 py-1 border-l-[3px] no-underline {bgClass} {borderClass} hover:brightness-125 transition-all duration-150"
-    >
-      {@render badgeContent()}
-    </a>
-  {:else}
-    <div class="flex items-start gap-1 px-1.5 py-1 border-l-[3px] {bgClass} {borderClass}">
-      {@render badgeContent()}
-    </div>
-  {/if}
-</div>
+{#if entry.url}
+  <a
+    href={entry.url}
+    target="_blank"
+    rel="noopener noreferrer"
+    class="flex items-start gap-1 px-1.5 py-1 border-l-[3px] no-underline {bgClass} {borderClass} hover:brightness-125 transition-all duration-150"
+  >
+    {@render badgeContent()}
+  </a>
+{:else}
+  <div class="flex items-start gap-1 px-1.5 py-1 border-l-[3px] {bgClass} {borderClass}">
+    {@render badgeContent()}
+  </div>
+{/if}
 
 <script lang="ts">
   import type { CalendarEntry, ServiceStatus } from '../lib/api.js';
