@@ -59,14 +59,14 @@
                 class="flex items-start gap-3 px-3 py-2.5 border-l-[3px] no-underline rounded-r-lg transition-all duration-150 hover:brightness-125 {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}"
               >
                 {#if showCovers}
-                  <Cover coverUrl={entry.coverUrl} class="w-10" />
+                  <Cover coverUrl={entry.coverUrl} class="w-14" />
                 {/if}
                 {@render entryBody(entry)}
               </a>
             {:else}
               <div class="flex items-start gap-3 px-3 py-2.5 border-l-[3px] rounded-r-lg {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}">
                 {#if showCovers}
-                  <Cover coverUrl={entry.coverUrl} class="w-10" />
+                  <Cover coverUrl={entry.coverUrl} class="w-14" />
                 {/if}
                 {@render entryBody(entry)}
               </div>

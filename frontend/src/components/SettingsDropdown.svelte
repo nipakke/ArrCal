@@ -78,22 +78,16 @@
       {/each}
     </fieldset>
 
-    <fieldset class="flex flex-col gap-0.5 border-t border-base-300 pt-1 mt-1">
-      <legend class="text-xs font-semibold uppercase opacity-40 px-2 pt-1 pb-0.5">Covers</legend>
-      {#each coverOptions as c}
-        <label class="flex items-center gap-2 w-full text-sm max-md:text-base max-md:min-h-11 px-3 py-1.5 rounded hover:bg-base-300 transition-colors cursor-pointer">
-          <input
-            type="radio"
-            class="radio radio-xs radio-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            name="arrcal-covers"
-            value={c.value}
-            checked={settings.covers === c.value}
-            onchange={() => select({ covers: c.value })}
-          />
-          <span>{c.label}</span>
-        </label>
-      {/each}
-    </fieldset>
+    <label class="flex items-center justify-between gap-2 w-full text-sm max-md:text-base max-md:min-h-11 px-3 py-2 border-t border-base-300 mt-1 hover:bg-base-300 transition-colors cursor-pointer">
+      <span>Show covers</span>
+      <input
+        type="checkbox"
+        role="switch"
+        class="toggle toggle-sm toggle-primary"
+        checked={settings.covers}
+        onchange={(e) => select({ covers: e.currentTarget.checked })}
+      />
+    </label>
   </div>
 </details>
 
@@ -102,7 +96,6 @@
   import { STATUS_DISPLAY } from '../lib/display.js';
   import {
     STATUS_VALUES,
-    type CoversSetting,
     type ServiceFilter,
     type Settings,
     type StatusFilter,
@@ -179,11 +172,6 @@
     { value: 'auto', label: 'Automatic' },
     { value: 'sunday', label: 'Sunday' },
     { value: 'monday', label: 'Monday' },
-  ];
-
-  const coverOptions: { value: CoversSetting; label: string }[] = [
-    { value: 'show', label: 'Show' },
-    { value: 'hide', label: 'Hide' },
   ];
 
   let serviceOptions = $derived<{ value: ServiceFilter; label: string }[]>([

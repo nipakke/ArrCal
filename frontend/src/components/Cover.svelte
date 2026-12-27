@@ -7,7 +7,6 @@
       src={coverUrl}
       alt=""
       loading="lazy"
-      decoding="async"
       class="size-full object-cover"
       onerror={() => (failedUrl = coverUrl)}
     />
