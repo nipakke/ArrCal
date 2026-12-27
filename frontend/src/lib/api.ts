@@ -28,7 +28,6 @@ export interface EpisodeEntry extends EntryBase {
   season: number | null;
   episode: number | null;
   airDateUtc: string;
-  genres: string[];
   tags: string[];
 }
 

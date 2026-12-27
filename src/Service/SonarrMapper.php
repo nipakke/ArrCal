@@ -46,7 +46,6 @@ final class SonarrMapper implements ArrMapper
             }
 
             $series = \is_array($episode['series'] ?? null) ? $episode['series'] : [];
-            $seriesGenres = $series['genres'] ?? null;
             $seriesTags = $series['tags'] ?? null;
 
             $seriesTitle = $series['title'] ?? null;
@@ -63,7 +62,6 @@ final class SonarrMapper implements ArrMapper
                 seriesSlug: \is_string($seriesSlug) ? $seriesSlug : null,
                 seasonNumber: \is_int($seasonNumber) ? $seasonNumber : null,
                 episodeNumber: \is_int($episodeNumber) ? $episodeNumber : null,
-                genres: RecordFields::genres($seriesGenres),
                 tags: RecordFields::tagIds($seriesTags),
             );
         }
@@ -156,7 +154,6 @@ final class SonarrMapper implements ArrMapper
                 season: $record->seasonNumber,
                 episode: $record->episodeNumber,
                 airDateUtc: $record->airDateUtc,
-                genres: $record->genres,
                 tags: RecordFields::labelsFor($record->tags, $tagLabels),
             );
         }

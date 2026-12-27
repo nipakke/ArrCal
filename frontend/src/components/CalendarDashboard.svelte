@@ -46,11 +46,8 @@
     {updatedAtLabel}
     refreshing={refreshBusy}
     onRefresh={refresh}
-    {genre}
     {tag}
-    genres={filterOptions.genres}
-    tags={filterOptions.tags}
-    onGenreChange={(value) => (genre = value)}
+    tags={tagOptions}
     onTagChange={(value) => (tag = value)}
     onMonthChange={handleMonthChange}
     onSettingsChange={handleSettingsChange}
@@ -181,7 +178,7 @@
   } from '../lib/display.js';
   import {
     ALL_FILTER,
-    collectFilterOptions,
+    collectTags,
     filterEntries,
     hasActiveFilters,
     type EntryFilters,
@@ -252,7 +249,6 @@
 
   let weekStart = $derived(resolveWeekStart(effectiveSettings.weekStart));
 
-  let genre = $state(ALL_FILTER);
   let tag = $state(ALL_FILTER);
 
   // Remember services from the last rendered query result so errors stay visible while another month loads.
@@ -375,11 +371,10 @@
   let monthName = $derived(formatMonth(currentMonth));
 
   let entries = $derived(query.data?.entries ?? []);
-  let filterOptions = $derived(collectFilterOptions(entries));
+  let tagOptions = $derived(collectTags(entries));
   let filters = $derived<EntryFilters>({
     service: effectiveSettings.service,
     status: effectiveSettings.status,
-    genre,
     tag,
   });
   let visibleEntries = $derived<CalendarEntry[]>(filterEntries(entries, filters));
@@ -388,7 +383,6 @@
   );
 
   function clearFilters() {
-    genre = ALL_FILTER;
     tag = ALL_FILTER;
     if (effectiveSettings.service !== ALL_FILTER || effectiveSettings.status !== ALL_FILTER) {
       handleSettingsChange({ service: ALL_FILTER, status: ALL_FILTER });

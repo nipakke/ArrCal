@@ -34,7 +34,7 @@ final class CalendarSource
     private array $failures = [];
 
     /** @var array<int, true>|null */
-    private ?array $lastActiveQueueIds = null;
+    private ?array $lastQueueIds = null;
 
     private int $calendarGeneration = 0;
 
@@ -426,23 +426,21 @@ final class CalendarSource
             return false;
         }
 
-        $active = [];
+        $queued = [];
 
         foreach ($this->queueRecords($records) as $record) {
-            if ($record->mediaStatus() !== null) {
-                $active[$record->id] = true;
-            }
+            $queued[$record->id] = true;
         }
 
-        $previous = $this->lastActiveQueueIds;
-        $this->lastActiveQueueIds = $active;
+        $previous = $this->lastQueueIds;
+        $this->lastQueueIds = $queued;
 
         if ($previous === null) {
             return false;
         }
 
-        foreach ($previous as $id => $_active) {
-            if (! isset($active[$id])) {
+        foreach ($previous as $id => $_queued) {
+            if (! isset($queued[$id])) {
                 $this->calendarGeneration++;
 
                 return true;

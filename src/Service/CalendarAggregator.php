@@ -103,8 +103,7 @@ final class CalendarAggregator
         $queue = \React\Promise\Timer\timeout(
             $source->fetchQueue($refresh),
             self::SIDE_FETCH_WAIT_SECONDS,
-        )->then(
-            static fn (array $result): array => $result,
+        )->catch(
             static fn (\Throwable $error): array => [
                 'records' => $source->getLastKnownQueueRecords(),
                 'departed' => false,
@@ -119,8 +118,7 @@ final class CalendarAggregator
                 return \React\Promise\Timer\timeout(
                     $source->fetchTags($refresh),
                     self::SIDE_FETCH_WAIT_SECONDS,
-                )->then(
-                    static fn (array $labels): array => $labels,
+                )->catch(
                     static fn (\Throwable $error): array => $source->getLastKnownTagLabels(),
                 );
             },

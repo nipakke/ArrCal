@@ -75,11 +75,8 @@
         {settings}
         {radarrInstances}
         {sonarrInstances}
-        {genre}
         {tag}
-        {genres}
         {tags}
-        {onGenreChange}
         {onTagChange}
         onchange={onSettingsChange}
       />
@@ -105,11 +102,8 @@
     canNext = true,
     updatedAtLabel = null,
     refreshing = false,
-    genre = ALL_FILTER,
     tag = ALL_FILTER,
-    genres = [],
     tags = [],
-    onGenreChange,
     onTagChange,
     onMonthChange,
     onRefresh,
@@ -126,11 +120,8 @@
     canNext?: boolean;
     updatedAtLabel?: string | null;
     refreshing?: boolean;
-    genre?: string;
     tag?: string;
-    genres?: string[];
     tags?: string[];
-    onGenreChange: (value: string) => void;
     onTagChange: (value: string) => void;
     onMonthChange: (month: string) => void;
     onRefresh: () => void;

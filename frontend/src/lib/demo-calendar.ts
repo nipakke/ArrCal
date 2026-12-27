@@ -151,7 +151,6 @@ export function generateDemoCalendar(month: string): CalendarResponse {
         episode,
         // Midday UTC keeps the show on the same day in most timezones.
         airDateUtc: `${date}T12:00:00Z`,
-        genres: [pick(GENRES, rng)],
         tags: pickTags(rng),
       });
     }

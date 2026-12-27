@@ -61,23 +61,6 @@
       {/each}
     </fieldset>
 
-    {#if genres.length > 0 || genre !== ALL_FILTER}
-      <fieldset class="flex flex-col gap-0.5 border-t border-base-300 pt-1 mt-1">
-        <legend class="text-xs font-semibold uppercase opacity-40 px-2 pt-1 pb-0.5">Genre</legend>
-        <select
-          class="select select-sm w-full text-sm"
-          aria-label="Genre"
-          value={genre}
-          onchange={(e) => onGenreChange?.(e.currentTarget.value)}
-        >
-          <option value={ALL_FILTER}>All genres</option>
-          {#each genreChoices as option (option)}
-            <option value={option}>{option}</option>
-          {/each}
-        </select>
-      </fieldset>
-    {/if}
-
     {#if tags.length > 0 || tag !== ALL_FILTER}
       <fieldset class="flex flex-col gap-0.5 border-t border-base-300 pt-1 mt-1">
         <legend class="text-xs font-semibold uppercase opacity-40 px-2 pt-1 pb-0.5">Tag</legend>
@@ -134,27 +117,20 @@
     settings,
     radarrInstances = [] as ServiceStatus[],
     sonarrInstances = [] as ServiceStatus[],
-    genre = ALL_FILTER,
     tag = ALL_FILTER,
-    genres = [] as string[],
     tags = [] as string[],
-    onGenreChange,
     onTagChange,
     onchange,
   }: {
     settings: Settings;
     radarrInstances?: ServiceStatus[];
     sonarrInstances?: ServiceStatus[];
-    genre?: string;
     tag?: string;
-    genres?: string[];
     tags?: string[];
-    onGenreChange?: (value: string) => void;
     onTagChange?: (value: string) => void;
     onchange?: (patch: Partial<Settings>) => void;
   } = $props();
 
-  let genreChoices = $derived(withSelectedOption(genres, genre));
   let tagChoices = $derived(withSelectedOption(tags, tag));
 
   function label(): string {
@@ -170,7 +146,6 @@
       parts.push(STATUS_DISPLAY[settings.status].label);
     }
 
-    if (genre !== ALL_FILTER) parts.push(genre);
     if (tag !== ALL_FILTER) parts.push(tag);
     return parts.join(' · ');
   }
@@ -179,7 +154,6 @@
     return (
       settings.service !== 'all' ||
       settings.status !== 'all' ||
-      genre !== ALL_FILTER ||
       tag !== ALL_FILTER
     );
   }
