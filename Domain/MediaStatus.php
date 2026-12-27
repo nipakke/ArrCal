@@ -9,9 +9,7 @@ enum MediaStatus: string
     case Downloaded = 'downloaded';
     case Missing = 'missing';
     case Upcoming = 'upcoming';
-    case Unmonitored = 'unmonitored';
     case Error = 'error';
-    case Queued = 'queued';
 
     /**
      * Return a human-readable label for the media status.
@@ -24,9 +22,7 @@ enum MediaStatus: string
             self::Downloaded => 'Downloaded',
             self::Missing => 'Missing',
             self::Upcoming => 'Upcoming',
-            self::Unmonitored => 'Unmonitored',
             self::Error => 'Error',
-            self::Queued => 'Queued',
         };
     }
 }

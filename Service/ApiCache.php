@@ -11,7 +11,7 @@ namespace ArrCal\Service;
  * Expired entries are lazily removed on get().
  *
  * Configured via env vars:
- *  - CACHE_TTL : default TTL in seconds (default: 300)
+ *  - CACHE_TTL : default TTL in seconds (default: 300, 0 disables caching)
  */
 final class ApiCache
 {
@@ -27,7 +27,12 @@ final class ApiCache
      */
     public function __construct(?int $ttl = null)
     {
-        $this->defaultTtl = $ttl ?? (int) (getenv('CACHE_TTL') ?: 300);
+        if ($ttl === null) {
+            $env = \getenv('CACHE_TTL');
+            $ttl = $env === false || $env === '' ? 300 : (int) $env;
+        }
+
+        $this->defaultTtl = $ttl;
     }
 
     /**
@@ -38,6 +43,10 @@ final class ApiCache
      */
     public function get(string $key): mixed
     {
+        if ($this->defaultTtl === 0) {
+            return null;
+        }
+
         if (! isset($this->cache[$key])) {
             return null;
         }
@@ -62,6 +71,10 @@ final class ApiCache
     public function set(string $key, mixed $value, ?int $ttl = null): void
     {
         $ttl = $ttl ?? $this->defaultTtl;
+
+        if ($ttl <= 0) {
+            return;
+        }
 
         $this->cache[$key] = [
             'value' => $value,

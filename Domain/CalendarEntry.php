@@ -38,23 +38,19 @@ final readonly class CalendarEntry
      * @param  array<string, mixed>  $movie  Raw MovieResource from Radarr API
      * @param  string  $date  Calendar date to associate this entry with
      * @param  string  $publicUrl  Public URL for clickable links (may differ from internal API URL)
-     * @param  \DateTimeZone|null  $timezone  Timezone used to determine today's date
      */
-    public static function fromRadarrResponse(array $movie, string $date, string $publicUrl = '', ?string $releaseType = null, ?string $instanceId = null, ?string $instanceLabel = null, ?\DateTimeZone $timezone = null): self
+    public static function fromRadarrResponse(array $movie, string $date, string $publicUrl = '', ?string $releaseType = null, ?string $instanceId = null, ?string $instanceLabel = null): self
     {
         $monitored = (bool) ($movie['monitored'] ?? false);
         $hasFile = (bool) ($movie['hasFile'] ?? false);
         $status = (string) ($movie['status'] ?? '');
-        $today = (new \DateTimeImmutable('now', $timezone ?? new \DateTimeZone('UTC')))->format('Y-m-d');
+        $isAvailable = (bool) ($movie['isAvailable'] ?? false);
 
         $mediaStatus = match (true) {
             $hasFile => MediaStatus::Downloaded,
             $status === 'deleted' => MediaStatus::Error,
-            $status === 'queued' => MediaStatus::Queued,
-            $date > $today => MediaStatus::Upcoming,
-            $status === 'announced',
-            $status === 'tba' => MediaStatus::Upcoming,
-            default => MediaStatus::Missing,
+            $isAvailable => MediaStatus::Missing,
+            default => MediaStatus::Upcoming,
         };
 
         $slug = $movie['titleSlug'] ?? $movie['id'] ?? null;

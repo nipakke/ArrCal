@@ -17,8 +17,7 @@ use React\Promise\PromiseInterface;
  * Used by the Svelte frontend.
  *
  * Query parameters:
- *   - month=2026-06  (combined YYYY-MM)
- *   - year=2026&month=6  (separate numeric)
+ *   - month=2026-06  (YYYY-MM, defaults to the current month)
  *   - tz=America%2FNew_York  (IANA timezone, defaults to UTC)
  */
 final class CalendarApiHandler
@@ -34,14 +33,14 @@ final class CalendarApiHandler
     public function __invoke(ServerRequestInterface $request): PromiseInterface
     {
         $params = $request->getQueryParams();
-        [$year, $month] = $this->parseYearMonth($params);
+        $timezone = $this->parseTimezone($params);
+        $monthStart = $this->parseMonthStart($params, $timezone);
 
-        $monthStart = new \DateTimeImmutable(
-            \sprintf('%04d-%02d-01', $year, $month),
-            new \DateTimeZone('UTC'),
-        );
+        if ($monthStart instanceof Response) {
+            return \React\Promise\resolve($monthStart);
+        }
 
-        return $this->aggregator->getCalendar($monthStart, $this->parseTimezone($params))
+        return $this->aggregator->getCalendar($monthStart, $timezone)
             ->then(
                 fn (array $result): Response => $this->jsonResponse($result),
                 fn (\Throwable $e): Response => $this->errorResponse($e),
@@ -49,38 +48,34 @@ final class CalendarApiHandler
     }
 
     /**
-     * @param  array<string, string>  $params
-     * @return array{int, int}
+     * @param  array<string, mixed>  $params
      */
-    private function parseYearMonth(array $params): array
+    private function parseMonthStart(array $params, \DateTimeZone $timezone): \DateTimeImmutable|Response
     {
-        $year = (int) \date('Y');
-        $month = (int) \date('n');
-
-        $monthParam = isset($params['month']) && $params['month'] !== ''
-            ? $params['month']
-            : null;
-
-        $yearParam = isset($params['year']) && $params['year'] !== ''
-            ? $params['year']
-            : null;
-
-        if ($monthParam !== null && \preg_match('/^\d{4}-\d{2}$/', $monthParam) === 1) {
-            $year = (int) \substr($monthParam, 0, 4);
-            $month = (int) \substr($monthParam, 5, 2);
-        } elseif ($monthParam !== null && $yearParam !== null) {
-            $year = (int) $yearParam;
-            $month = (int) $monthParam;
-        } elseif ($monthParam !== null) {
-            $month = (int) $monthParam;
-        } elseif ($yearParam !== null) {
-            $year = (int) $yearParam;
+        if (! \array_key_exists('month', $params) || $params['month'] === null || $params['month'] === '') {
+            return new \DateTimeImmutable(
+                (new \DateTimeImmutable('now', $timezone))->format('Y-m').'-01',
+                new \DateTimeZone('UTC'),
+            );
         }
 
-        return [
-            \max(self::YEAR_MIN, \min(self::YEAR_MAX, $year)),
-            \max(1, \min(12, $month)),
-        ];
+        $monthParam = $params['month'];
+
+        if (! \is_string($monthParam) || \preg_match('/\A(\d{4})-(\d{2})\z/', $monthParam, $matches) !== 1) {
+            return $this->badRequestResponse('Invalid month parameter. Expected YYYY-MM.');
+        }
+
+        $year = (int) $matches[1];
+        $month = (int) $matches[2];
+
+        if ($year < self::YEAR_MIN || $year > self::YEAR_MAX || $month < 1 || $month > 12) {
+            return $this->badRequestResponse('Invalid month parameter. Expected YYYY-MM between 2020-01 and 2099-12.');
+        }
+
+        return new \DateTimeImmutable(
+            \sprintf('%04d-%02d-01', $year, $month),
+            new \DateTimeZone('UTC'),
+        );
     }
 
     /**
@@ -108,6 +103,15 @@ final class CalendarApiHandler
             200,
             ['Content-Type' => 'application/json', 'Access-Control-Allow-Origin' => '*'],
             $body,
+        );
+    }
+
+    private function badRequestResponse(string $error): Response
+    {
+        return new Response(
+            400,
+            ['Content-Type' => 'application/json', 'Access-Control-Allow-Origin' => '*'],
+            \json_encode(['error' => $error], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
         );
     }
 
