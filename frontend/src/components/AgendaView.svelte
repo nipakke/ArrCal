@@ -31,9 +31,9 @@
 {/snippet}
 
 <div class="w-full max-w-3xl mx-auto divide-y divide-base-300">
-  {#each items as item (item.kind === 'today' ? `today-${item.date}` : item.cell.date)}
+  {#each items as item, i (item.kind === 'today' ? `today-${item.date}` : item.cell.date)}
     {#if item.kind === 'today'}
-      <div class="flex items-center gap-3 py-3 text-primary">
+      <div class="flex items-center gap-3 py-3 border-b-0 text-primary">
         <span class="h-px flex-1 bg-primary" aria-hidden="true"></span>
         <span class="text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
           Today
@@ -44,7 +44,8 @@
     {:else}
       {const cell = $derived(item.cell)}
       {const isToday = $derived(cell.date === today)}
-      <section class="py-4 first:pt-0 last:pb-0 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : ''}">
+      {const beforeMarker = $derived(items[i + 1]?.kind === 'today')}
+      <section class="py-4 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : 'first:pt-0 last:pb-0'} {beforeMarker ? 'border-b-0' : ''}">
         <h3 class="text-sm font-semibold uppercase tracking-wider mb-3 px-1 {isToday ? 'text-primary' : 'opacity-60'}">
           {formatDayHeading(cell.date, today)}
         </h3>
@@ -79,7 +80,7 @@
 
   {#if activeDays.length === 0}
     <div class="py-12 text-center opacity-50 text-sm">
-      No entries this month
+      {isTodayMonth ? 'Nothing more this month' : 'No entries this month'}
     </div>
   {/if}
 </div>
@@ -104,19 +105,24 @@
   let {
     cells = [] as CalendarCell[],
     today,
+    currentMonth,
     services = [] as ServiceStatus[],
     showCovers = true,
   }: {
     cells?: CalendarCell[];
     today: string;
+    currentMonth: string;
     services?: ServiceStatus[];
     showCovers?: boolean;
   } = $props();
 
-  /** Days that have at least one entry, sorted chronologically. */
+  // Grids of neighbouring months can also contain today, so compare months instead of looking for its cell.
+  const isTodayMonth = $derived(currentMonth === today.slice(0, 7));
+
+  /** Days that have at least one entry, sorted chronologically. Today's month starts at today. */
   const activeDays = $derived(
     cells
-      .filter((cell) => cell.entries.length > 0)
+      .filter((cell) => cell.entries.length > 0 && (!isTodayMonth || cell.date >= today))
       .sort((a, b) => a.date.localeCompare(b.date)),
   );
 

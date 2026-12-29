@@ -110,6 +110,7 @@
       <AgendaView
         {cells}
         {today}
+        {currentMonth}
         services={serviceList}
         showCovers={effectiveSettings.covers}
       />
