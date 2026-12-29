@@ -1,0 +1,76 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "schedule:weekly", ":semanticCommits"],
+  "minimumReleaseAge": "3 days",
+  "platformAutomerge": false,
+  "lockFileMaintenance": {
+    "description": "Updates packages that only other packages pull in. A refresh has no release date, so any minimum age would hold it forever.",
+    "enabled": true,
+    "automerge": true,
+    "minimumReleaseAge": null
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["Dockerfile"],
+      "matchStrings": ["pnpm@(?<currentValue>\\d+)"],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [".github/workflows/*.yml"],
+      "matchStrings": ["php-version: '(?<currentValue>[^']+)'"],
+      "depNameTemplate": "php",
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Small updates merge themselves without a release. 0.x packages are left out because their minors can break.",
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchCurrentVersion": "!/^0\\./",
+      "groupName": "dev tools",
+      "semanticCommitType": "chore",
+      "automerge": true
+    },
+    {
+      "description": "Updates that end up in the Docker image also bump the version, which makes release.yml publish a release.",
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchCurrentVersion": "!/^0\\./",
+      "matchJsonata": [
+        "depType in ['require', 'dependencies']",
+        "manager = 'dockerfile' and depName = 'php' and updateType = 'digest'"
+      ],
+      "groupName": "shipped dependencies",
+      "semanticCommitType": "fix",
+      "bumpVersions": [
+        {
+          "filePatterns": ["package.json"],
+          "matchStrings": ["\"version\": \"(?<version>[^\"]+)\""],
+          "bumpType": "patch"
+        }
+      ]
+    },
+    {
+      "description": "PHP and Alpine fixes arrive as a rebuilt image without a security alert, so look for them every day.",
+      "matchManagers": ["dockerfile"],
+      "matchDepNames": ["php"],
+      "matchUpdateTypes": ["digest"],
+      "groupName": "PHP image",
+      "schedule": ["* 0-3 * * *"]
+    },
+    {
+      "description": "New Node, PHP and pnpm versions change mise, Docker and CI in one PR and wait for review.",
+      "matchDepNames": ["node", "php", "pnpm"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "groupName": "{{{depName}}}",
+      "automerge": false
+    },
+    {
+      "description": "Docker Hub restarts the release age on every push of a tag, so a frequently rebuilt image would never get old enough.",
+      "matchDatasources": ["docker"],
+      "minimumReleaseAge": null
+    }
+  ]
+}
