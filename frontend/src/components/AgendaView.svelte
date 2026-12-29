@@ -44,7 +44,7 @@
     {:else}
       {const cell = $derived(item.cell)}
       {const isToday = $derived(cell.date === today)}
-      <section class="py-4 first:pt-0 last:pb-0 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : ''}">
+      <section class="py-4 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : 'first:pt-0 last:pb-0'}">
         <h3 class="text-sm font-semibold uppercase tracking-wider mb-3 px-1 {isToday ? 'text-primary' : 'opacity-60'}">
           {formatDayHeading(cell.date, today)}
         </h3>
@@ -79,7 +79,7 @@
 
   {#if activeDays.length === 0}
     <div class="py-12 text-center opacity-50 text-sm">
-      No entries this month
+      {isTodayMonth ? 'Nothing more this month' : 'No entries this month'}
     </div>
   {/if}
 </div>
@@ -104,19 +104,24 @@
   let {
     cells = [] as CalendarCell[],
     today,
+    currentMonth,
     services = [] as ServiceStatus[],
     showCovers = true,
   }: {
     cells?: CalendarCell[];
     today: string;
+    currentMonth: string;
     services?: ServiceStatus[];
     showCovers?: boolean;
   } = $props();
 
-  /** Days that have at least one entry, sorted chronologically. */
+  // Grids of neighbouring months can also contain today, so compare months instead of looking for its cell.
+  const isTodayMonth = $derived(currentMonth === today.slice(0, 7));
+
+  /** Days that have at least one entry, sorted chronologically. Today's month starts at today. */
   const activeDays = $derived(
     cells
-      .filter((cell) => cell.entries.length > 0)
+      .filter((cell) => cell.entries.length > 0 && (!isTodayMonth || cell.date >= today))
       .sort((a, b) => a.date.localeCompare(b.date)),
   );
 
