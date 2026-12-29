@@ -75,3 +75,22 @@ jobs:
           push: false
           platforms: linux/amd64,linux/arm64
           tags: arrcal:ci
+
+      - name: Load the amd64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          platforms: linux/amd64
+          tags: arrcal:ci
+
+      - name: Check that the app starts
+        run: |
+          docker run -d --name arrcal -p 127.0.0.1:8080:80 arrcal:ci
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/healthz
+          curl -fsS http://127.0.0.1:8080/ | grep 'id="app"'
+          curl -fsS 'http://127.0.0.1:8080/api/calendar?month=2026-01' | jq -e '.entries == []'
+
+      - name: Show app logs
+        if: failure()
+        run: docker logs arrcal
