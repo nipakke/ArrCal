@@ -4,10 +4,17 @@
   "minimumReleaseAge": "3 days",
   "platformAutomerge": false,
   "lockFileMaintenance": {
-    "description": "Updates packages that only other packages pull in. A refresh has no release date, so any minimum age would hold it forever.",
+    "description": "Updates every package within its allowed range, shipped ones included, so it bumps the version too. A refresh has no release date, so any minimum age would hold it forever.",
     "enabled": true,
     "automerge": true,
-    "minimumReleaseAge": null
+    "minimumReleaseAge": null,
+    "bumpVersions": [
+      {
+        "filePatterns": ["package.json"],
+        "matchStrings": ["\"version\": \"(?<version>[^\"]+)\""],
+        "bumpType": "patch"
+      }
+    ]
   },
   "customManagers": [
     {
