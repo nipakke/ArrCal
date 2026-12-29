@@ -31,9 +31,9 @@
 {/snippet}
 
 <div class="w-full max-w-3xl mx-auto divide-y divide-base-300">
-  {#each items as item (item.kind === 'today' ? `today-${item.date}` : item.cell.date)}
+  {#each items as item, i (item.kind === 'today' ? `today-${item.date}` : item.cell.date)}
     {#if item.kind === 'today'}
-      <div class="flex items-center gap-3 py-3 text-primary">
+      <div class="flex items-center gap-3 py-3 border-b-0 text-primary">
         <span class="h-px flex-1 bg-primary" aria-hidden="true"></span>
         <span class="text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
           Today
@@ -44,7 +44,8 @@
     {:else}
       {const cell = $derived(item.cell)}
       {const isToday = $derived(cell.date === today)}
-      <section class="py-4 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : 'first:pt-0 last:pb-0'}">
+      {const beforeMarker = $derived(items[i + 1]?.kind === 'today')}
+      <section class="py-4 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : 'first:pt-0 last:pb-0'} {beforeMarker ? 'border-b-0' : ''}">
         <h3 class="text-sm font-semibold uppercase tracking-wider mb-3 px-1 {isToday ? 'text-primary' : 'opacity-60'}">
           {formatDayHeading(cell.date, today)}
         </h3>
