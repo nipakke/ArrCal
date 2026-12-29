@@ -1,8 +1,14 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "schedule:weekly", ":semanticCommits"],
-  "minimumReleaseAge": "7 days",
+  "minimumReleaseAge": "3 days",
   "platformAutomerge": false,
+  "lockFileMaintenance": {
+    "description": "Updates packages that only other packages pull in. A refresh has no release date, so any minimum age would hold it forever.",
+    "enabled": true,
+    "automerge": true,
+    "minimumReleaseAge": null
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -45,6 +51,14 @@
           "bumpType": "patch"
         }
       ]
+    },
+    {
+      "description": "PHP and Alpine fixes arrive as a rebuilt image without a security alert, so look for them every day.",
+      "matchManagers": ["dockerfile"],
+      "matchDepNames": ["php"],
+      "matchUpdateTypes": ["digest"],
+      "groupName": "PHP image",
+      "schedule": ["* 0-3 * * *"]
     },
     {
       "description": "New Node, PHP and pnpm versions change mise, Docker and CI in one PR and wait for review.",
