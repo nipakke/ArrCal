@@ -1,21 +1,23 @@
 <div
-  class="min-h-16 md:min-h-24 bg-base-100 {isToday ? 'bg-primary/10' : ''} {!isCurrent ? 'opacity-40' : ''} relative"
+  class="min-h-16 md:min-h-24 bg-base-100 {isToday && isCurrent ? 'bg-primary/10' : ''} relative"
 >
-  <!-- Day number behind entries -->
-  <div
-    class="absolute inset-0 flex items-center justify-center pointer-events-none select-none text-5xl md:text-7xl font-bold opacity-15 text-shadow-lg {isToday ? 'text-primary' : 'text-base-content'}"
-  >
-    {cell.day}
-  </div>
-
-  <!-- Entries on top - natural flow so cell expands to fit all entries -->
-    <div class="relative z-10 opacity-77 hover:opacity-100 transition-all duration-150 p-0.5">
-    <div class="space-y-0.5">
-      {#each groups as group (group.key)}
-        <EntryBadge {group} {services} {showCovers} />
-      {/each}
+  {#if isCurrent}
+    <!-- Day number behind entries -->
+    <div
+      class="absolute inset-0 flex items-center justify-center pointer-events-none select-none text-5xl md:text-7xl font-bold opacity-15 text-shadow-lg {isToday ? 'text-primary' : 'text-base-content'}"
+    >
+      {cell.day}
     </div>
-  </div>
+
+    <!-- Entries on top - natural flow so cell expands to fit all entries -->
+    <div class="relative z-10 opacity-77 hover:opacity-100 transition-all duration-150 p-0.5">
+      <div class="space-y-0.5">
+        {#each groups as group (group.key)}
+          <EntryBadge {group} {services} {showCovers} />
+        {/each}
+      </div>
+    </div>
+  {/if}
 </div>
 
 <script lang="ts">
@@ -40,5 +42,5 @@
 
   const isToday = $derived(cell.date === today);
   const isCurrent = $derived(cell.date.slice(0, 7) === currentMonth);
-  const groups = $derived(groupDayEntries(cell.entries));
+  const groups = $derived(isCurrent ? groupDayEntries(cell.entries) : []);
 </script>
