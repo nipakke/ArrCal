@@ -11,7 +11,8 @@ export interface CalendarCell {
  * Build a 42-cell grid for the local calendar month, starting on `weekStart`
  * (0 = Sunday … 6 = Saturday), and place entries on their local day. Movies
  * use their plain date; episodes use `airDateUtc` converted to the browser's
- * timezone. Out-of-grid entries drop.
+ * timezone. Only entries on days of `month` are placed; leading/trailing
+ * neighbour-month spillover cells stay empty so the 6-week frame is preserved.
  */
 export function buildCalendarGrid(
   month: string,
@@ -36,6 +37,7 @@ export function buildCalendarGrid(
   for (const entry of entries) {
     const date =
       entry.type === 'movie' ? entry.date : formatLocalDate(new Date(entry.airDateUtc));
+    if (date.slice(0, 7) !== month) continue;
     cellsByDate.get(date)?.entries.push(entry);
   }
 

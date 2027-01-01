@@ -149,7 +149,7 @@
     | { kind: 'day'; cell: CalendarCell }
     | { kind: 'today'; date: string };
 
-  const todayCell = $derived(cells.find((cell) => cell.date === today) ?? null);
+  const todayCell = $derived(isTodayMonth ? (cells.find((cell) => cell.date === today) ?? null) : null);
   const showTodayMarker = $derived(todayCell !== null && todayCell.entries.length === 0);
 
   /** Days plus a "Today" marker when today has no visible entries. */
