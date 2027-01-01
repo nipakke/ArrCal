@@ -3,7 +3,6 @@ import { addLocalDays, formatLocalDate } from './calendar.js';
 
 export interface StatusDisplay {
   label: string;
-  borderClass: string;
   textClass: string;
   /** SVG path data for a 24×24 viewBox drawn with currentColor stroke. */
   iconPaths: readonly string[];
@@ -14,37 +13,31 @@ const CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20';
 export const STATUS_DISPLAY: Record<MediaStatus, StatusDisplay> = {
   downloaded: {
     label: 'Downloaded',
-    borderClass: 'border-l-success',
     textClass: 'text-success',
     iconPaths: [CIRCLE, 'm8.5 12.5 2.5 2.5 4.5-5'],
   },
   downloading: {
     label: 'Downloading',
-    borderClass: 'border-l-primary',
     textClass: 'text-primary',
     iconPaths: [CIRCLE, 'M12 7v9', 'm8.5 12.5 3.5 3.5 3.5-3.5'],
   },
   queued: {
     label: 'Queued',
-    borderClass: 'border-l-secondary',
     textClass: 'text-secondary',
     iconPaths: [CIRCLE, 'M8 12h.01', 'M12 12h.01', 'M16 12h.01'],
   },
   missing: {
     label: 'Missing',
-    borderClass: 'border-l-error',
     textClass: 'text-error',
     iconPaths: [CIRCLE, 'M8 12h8'],
   },
   upcoming: {
     label: 'Upcoming',
-    borderClass: 'border-l-info',
     textClass: 'text-info',
     iconPaths: [CIRCLE, 'M12 6v6l4 2'],
   },
   error: {
     label: 'Error',
-    borderClass: 'border-l-warning',
     textClass: 'text-warning',
     iconPaths: ['M12 3 2 21h20L12 3z', 'M12 9v5', 'M12 17h.01'],
   },
@@ -78,6 +71,71 @@ export function formatAirTime(entry: CalendarEntry): string | null {
   const date = new Date(entry.airDateUtc);
   if (Number.isNaN(date.getTime())) return null;
   return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+const GROUP_STATUS_PRIORITY: readonly MediaStatus[] = [
+  'error',
+  'missing',
+  'downloading',
+  'queued',
+  'upcoming',
+  'downloaded',
+];
+
+export function groupStatus(entries: readonly CalendarEntry[]): MediaStatus {
+  for (const status of GROUP_STATUS_PRIORITY) {
+    if (entries.some((entry) => entry.status === status)) return status;
+  }
+  return entries[0]?.status ?? 'upcoming';
+}
+
+export function episodeRangeLabel(entries: readonly CalendarEntry[]): string | null {
+  const tagged = entries.filter(
+    (entry): entry is CalendarEntry & { type: 'episode'; season: number; episode: number } =>
+      episodeTag(entry) !== null &&
+      entry.type === 'episode' &&
+      entry.season !== null &&
+      entry.episode !== null,
+  );
+  if (tagged.length === 0) return null;
+  if (tagged.length === 1) return episodeTag(tagged[0]);
+
+  const season = tagged[0].season;
+  const sorted = [...tagged].sort((a, b) => a.episode - b.episode);
+  const consecutive =
+    tagged.every((entry) => entry.season === season) &&
+    sorted.every((entry, i) => i === 0 || entry.episode === sorted[i - 1].episode + 1);
+  if (consecutive) {
+    return `${season}x${sorted[0].episode}-${sorted[sorted.length - 1].episode}`;
+  }
+  return tagged.map((entry) => episodeTag(entry)).join(', ');
+}
+
+export function groupAirTimeLabel(entries: readonly CalendarEntry[]): string | null {
+  if (entries.length === 0) return null;
+  const episodes = entries.filter((entry) => entry.type === 'episode');
+  if (episodes.length === 0) return null;
+  const sorted = [...episodes].sort((a, b) =>
+    a.type === 'episode' && b.type === 'episode'
+      ? a.airDateUtc.localeCompare(b.airDateUtc)
+      : 0,
+  );
+  const first = formatAirTime(sorted[0]);
+  const last = formatAirTime(sorted[sorted.length - 1]);
+  if (first === last) return first;
+  if (first === null) return last;
+  if (last === null) return first;
+  return `${first}–${last}`;
+}
+
+export function groupSummaryTooltip(entries: readonly CalendarEntry[]): string | null {
+  if (entries.length <= 1) return null;
+  return entries
+    .map((entry) => {
+      const tag = episodeTag(entry);
+      return `${tag ? `${tag} ` : ''}${entry.title} (${STATUS_DISPLAY[entry.status].label})`;
+    })
+    .join('\n');
 }
 
 export function formatFetchedAt(fetchedAt: string, today: string): string {

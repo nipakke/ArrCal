@@ -123,13 +123,13 @@
         <div class="flex items-center gap-8 flex-wrap">
           {#each sonarrInstances as inst, i}
             <span class="flex items-center gap-1.5">
-              <span class="inline-block w-0 h-4 border-l-[3px] {sourceColor('sonarr', i, 'legend')}"></span>
+              <span class="inline-block size-3 rounded-sm {sourceColor('sonarr', i, 'legend')}"></span>
               {inst.label ?? 'Sonarr'}
             </span>
           {/each}
           {#each radarrInstances as inst, i}
             <span class="flex items-center gap-1.5">
-              <span class="inline-block w-0 h-4 border-l-[3px] {sourceColor('radarr', i, 'legend')}"></span>
+              <span class="inline-block size-3 rounded-sm {sourceColor('radarr', i, 'legend')}"></span>
               {inst.label ?? 'Radarr'}
             </span>
           {/each}

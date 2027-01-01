@@ -162,6 +162,7 @@ export function generateDemoCalendar(month: string): CalendarResponse {
         coverUrl: demoCoverUrl(seriesTitle),
         title: `Episode ${episode}`,
         seriesTitle,
+        seriesId: SERIES_TITLES.indexOf(seriesTitle) + 1,
         season: 1 + Math.floor(rng() * 6),
         episode,
         // Midday UTC keeps the show on the same day in most timezones.
@@ -169,6 +170,41 @@ export function generateDemoCalendar(month: string): CalendarResponse {
       });
     }
   }
+
+  const mergeInst = seriesInstances[0];
+  const mergeTitle = SERIES_TITLES[0];
+  const mergeDate = formatDate(y, m, Math.min(14, daysInMonth));
+  const mergeSeriesId = SERIES_TITLES.indexOf(mergeTitle) + 1;
+  entries.push(
+    {
+      id: `${mergeInst.id}:demo-merge-1`,
+      type: 'episode',
+      instanceId: mergeInst.id,
+      status: 'downloaded',
+      url: null,
+      coverUrl: demoCoverUrl(mergeTitle),
+      title: 'Episode 1',
+      seriesTitle: mergeTitle,
+      seriesId: mergeSeriesId,
+      season: 1,
+      episode: 1,
+      airDateUtc: `${mergeDate}T20:00:00Z`,
+    },
+    {
+      id: `${mergeInst.id}:demo-merge-2`,
+      type: 'episode',
+      instanceId: mergeInst.id,
+      status: 'upcoming',
+      url: null,
+      coverUrl: demoCoverUrl(mergeTitle),
+      title: 'Episode 2',
+      seriesTitle: mergeTitle,
+      seriesId: mergeSeriesId,
+      season: 1,
+      episode: 2,
+      airDateUtc: `${mergeDate}T20:00:00Z`,
+    },
+  );
 
   return { month, entries, services };
 }
