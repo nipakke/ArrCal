@@ -5,7 +5,7 @@ export interface DayGroup {
   entries: CalendarEntry[];
 }
 
-function groupId(entry: CalendarEntry): string | null {
+function seriesMergeKey(entry: CalendarEntry): string | null {
   if (entry.type !== 'episode') return null;
   if (entry.seriesId !== null) return `ep:${entry.instanceId}:${entry.seriesId}`;
   if (entry.seriesTitle) return `title:${entry.instanceId}:${entry.seriesTitle}`;
@@ -17,7 +17,7 @@ export function groupDayEntries(entries: readonly CalendarEntry[]): DayGroup[] {
   const byId = new Map<string, DayGroup>();
 
   for (const entry of entries) {
-    const id = groupId(entry);
+    const id = seriesMergeKey(entry);
     const existing = id ? byId.get(id) : undefined;
     if (existing) {
       existing.entries.push(entry);

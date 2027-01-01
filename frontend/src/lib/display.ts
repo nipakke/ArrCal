@@ -1,4 +1,4 @@
-import { RELEASE_TYPE_LABELS, type CalendarEntry, type MediaStatus } from './api.js';
+import { RELEASE_TYPE_LABELS, type CalendarEntry, type EpisodeEntry, type MediaStatus } from './api.js';
 import { addLocalDays, formatLocalDate } from './calendar.js';
 
 export interface StatusDisplay {
@@ -91,35 +91,29 @@ export function groupStatus(entries: readonly CalendarEntry[]): MediaStatus {
 
 export function episodeRangeLabel(entries: readonly CalendarEntry[]): string | null {
   const tagged = entries.filter(
-    (entry): entry is CalendarEntry & { type: 'episode'; season: number; episode: number } =>
-      episodeTag(entry) !== null &&
-      entry.type === 'episode' &&
-      entry.season !== null &&
-      entry.episode !== null,
+    (entry): entry is EpisodeEntry & { season: number; episode: number } =>
+      entry.type === 'episode' && entry.season !== null && entry.episode !== null,
   );
-  if (tagged.length === 0) return null;
+  if (tagged.length === 0 || (entries.length > 1 && tagged.length !== entries.length)) {
+    return null;
+  }
   if (tagged.length === 1) return episodeTag(tagged[0]);
 
-  const season = tagged[0].season;
-  const sorted = [...tagged].sort((a, b) => a.episode - b.episode);
-  const consecutive =
-    tagged.every((entry) => entry.season === season) &&
-    sorted.every((entry, i) => i === 0 || entry.episode === sorted[i - 1].episode + 1);
+  const sorted = [...tagged].sort((a, b) => a.season - b.season || a.episode - b.episode);
+  const season = sorted[0].season;
+  const consecutive = sorted.every(
+    (entry, i) => i === 0 || (entry.season === season && entry.episode === sorted[i - 1].episode + 1),
+  );
   if (consecutive) {
     return `${season}x${sorted[0].episode}-${sorted[sorted.length - 1].episode}`;
   }
-  return tagged.map((entry) => episodeTag(entry)).join(', ');
+  return sorted.map((entry) => episodeTag(entry)).join(', ');
 }
 
 export function groupAirTimeLabel(entries: readonly CalendarEntry[]): string | null {
-  if (entries.length === 0) return null;
-  const episodes = entries.filter((entry) => entry.type === 'episode');
+  const episodes = entries.filter((entry): entry is EpisodeEntry => entry.type === 'episode');
   if (episodes.length === 0) return null;
-  const sorted = [...episodes].sort((a, b) =>
-    a.type === 'episode' && b.type === 'episode'
-      ? a.airDateUtc.localeCompare(b.airDateUtc)
-      : 0,
-  );
+  const sorted = [...episodes].sort((a, b) => a.airDateUtc.localeCompare(b.airDateUtc));
   const first = formatAirTime(sorted[0]);
   const last = formatAirTime(sorted[sorted.length - 1]);
   if (first === last) return first;

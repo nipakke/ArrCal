@@ -1,15 +1,13 @@
 import type { ServiceStatus, ServiceType } from './api.js';
 
-type Variant = 'legend' | 'badge' | 'agenda';
+type Variant = 'badge' | 'agenda';
 
 const COLORS: Record<ServiceType, Record<Variant, readonly string[]>> = {
   sonarr: {
-    legend: ['bg-blue-800', 'bg-blue-700', 'bg-blue-600', 'bg-blue-500'],
     badge: ['bg-blue-800', 'bg-blue-700', 'bg-blue-600', 'bg-blue-500'],
     agenda: ['bg-blue-800/70', 'bg-blue-700/70', 'bg-blue-600/70', 'bg-blue-500/70'],
   },
   radarr: {
-    legend: ['bg-amber-800', 'bg-amber-700', 'bg-amber-600', 'bg-amber-500'],
     badge: ['bg-amber-800', 'bg-amber-700', 'bg-amber-600', 'bg-amber-500'],
     agenda: ['bg-amber-800/70', 'bg-amber-700/70', 'bg-amber-600/70', 'bg-amber-500/70'],
   },

@@ -1,51 +1,50 @@
-{#snippet entryBody(group: DayGroup)}
-  {const rep = $derived(group.entries[0])}
+{#snippet entryBody(group: DayGroup, status: MediaStatus)}
+  {const firstEntry = $derived(group.entries[0])}
   {const isGroup = $derived(group.entries.length > 1)}
-  {const status = $derived(groupStatus(group.entries))}
+  {const rangeLabel = $derived(episodeRangeLabel(group.entries))}
+  {const airTimeLabel = $derived(groupAirTimeLabel(group.entries))}
   <div class="flex-1 min-w-0">
     <div class="flex items-center gap-1.5 min-w-0">
       {#if !showCovers}
         <StatusIcon {status} extraClass="size-4" />
       {/if}
       <span class="text-base font-medium truncate min-w-0">
-        {displayTitle(rep)}
+        {displayTitle(firstEntry)}
       </span>
     </div>
-    {#if isGroup}
-      {#if episodeRangeLabel(group.entries)}
-    <span class="flex gap-1 text-sm opacity-70">
-      <span class="truncate">{episodeRangeLabel(group.entries)}</span>
-    </span>
-      {/if}
-    {:else if subtitle(rep)}
+    {#if isGroup && rangeLabel}
       <span class="flex gap-1 text-sm opacity-70">
-        <span class="truncate">{subtitle(rep)}</span>
-        {#if episodeTag(rep)}
-          <span class="shrink-0">({episodeTag(rep)})</span>
+        <span class="truncate">{rangeLabel}</span>
+      </span>
+    {:else if subtitle(firstEntry)}
+      <span class="flex gap-1 text-sm opacity-70">
+        <span class="truncate">{subtitle(firstEntry)}</span>
+        {#if episodeTag(firstEntry)}
+          <span class="shrink-0">({episodeTag(firstEntry)})</span>
         {/if}
       </span>
     {/if}
   </div>
   <div class="flex items-center gap-3 shrink-0">
-    {#if releaseTypeLabel(rep)}
-      <span class="text-sm opacity-70">{releaseTypeLabel(rep)}</span>
+    {#if releaseTypeLabel(firstEntry)}
+      <span class="text-sm opacity-70">{releaseTypeLabel(firstEntry)}</span>
     {/if}
-    {#if instanceLabel(rep)}
-      <span class="text-sm opacity-50">{instanceLabel(rep)}</span>
+    {#if instanceLabel(firstEntry)}
+      <span class="text-sm opacity-50">{instanceLabel(firstEntry)}</span>
     {/if}
-    {#if groupAirTimeLabel(group.entries)}
-      <span class="text-sm opacity-70">{groupAirTimeLabel(group.entries)}</span>
+    {#if airTimeLabel}
+      <span class="text-sm opacity-70">{airTimeLabel}</span>
     {/if}
   </div>
 {/snippet}
 
 {#snippet cardContent(group: DayGroup)}
-  {const rep = $derived(group.entries[0])}
+  {const firstEntry = $derived(group.entries[0])}
   {const status = $derived(groupStatus(group.entries))}
   {#if showCovers}
-    <Cover coverUrl={rep.coverUrl} {status} class="w-14" />
+    <Cover coverUrl={firstEntry.coverUrl} {status} class="w-14" />
   {/if}
-  {@render entryBody(group)}
+  {@render entryBody(group, status)}
 {/snippet}
 
 <div class="w-full max-w-3xl mx-auto divide-y divide-base-300">
@@ -71,21 +70,21 @@
 
         <div class="space-y-1.5">
           {#each groups as group (group.key)}
-            {const rep = $derived(group.entries[0])}
-            {const isGroup = $derived(group.entries.length > 1)}
+            {const firstEntry = $derived(group.entries[0])}
             {const url = $derived(group.entries.find((e) => e.url)?.url ?? null)}
+            {const tooltip = $derived(groupSummaryTooltip(group.entries) ?? undefined)}
             {#if url}
               <a
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                title={isGroup ? (groupSummaryTooltip(group.entries) ?? undefined) : undefined}
-                class="flex items-start gap-3 px-3 py-2 rounded-lg no-underline transition-all duration-150 hover:brightness-125 {bgClass(rep)}"
+                title={tooltip}
+                class="flex items-start gap-3 px-3 py-2 rounded-lg no-underline transition-all duration-150 hover:brightness-125 {bgClass(firstEntry)}"
               >
                 {@render cardContent(group)}
               </a>
             {:else}
-              <div title={isGroup ? (groupSummaryTooltip(group.entries) ?? undefined) : undefined} class="flex items-start gap-3 px-3 py-2 rounded-lg {bgClass(rep)}">
+              <div title={tooltip} class="flex items-start gap-3 px-3 py-2 rounded-lg {bgClass(firstEntry)}">
                 {@render cardContent(group)}
               </div>
             {/if}
@@ -103,7 +102,7 @@
 </div>
 
 <script lang="ts">
-  import type { CalendarEntry, ServiceStatus } from '../lib/api.js';
+  import type { CalendarEntry, MediaStatus, ServiceStatus } from '../lib/api.js';
   import {
     displayTitle,
     episodeRangeLabel,

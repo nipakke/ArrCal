@@ -1,6 +1,6 @@
 {#snippet badgeContent()}
   {#if showCovers}
-    <Cover coverUrl={rep.coverUrl} status={status} class="w-10" />
+    <Cover coverUrl={firstEntry.coverUrl} status={status} class="w-10" />
   {:else}
     <StatusIcon {status} extraClass="size-3.5 mt-0.5" />
   {/if}
@@ -56,12 +56,12 @@
     showCovers?: boolean;
   } = $props();
 
-  const rep = $derived(group.entries[0]);
+  const firstEntry = $derived(group.entries[0]);
   const isGroup = $derived(group.entries.length > 1);
   const status = $derived(groupStatus(group.entries));
-  const bgClass = $derived(serviceColor(services, rep.instanceId, 'badge'));
-  const service = $derived(findService(services, rep.instanceId));
-  const title = $derived(displayTitle(rep));
+  const bgClass = $derived(serviceColor(services, firstEntry.instanceId, 'badge'));
+  const service = $derived(findService(services, firstEntry.instanceId));
+  const title = $derived(displayTitle(firstEntry));
   const url = $derived(group.entries.find((e) => e.url)?.url ?? null);
 
   /** Tooltip combines title with instance label for context */
@@ -78,7 +78,7 @@
   const detailLine = $derived(
     [
       episodeRangeLabel(group.entries),
-      releaseTypeLabel(rep),
+      releaseTypeLabel(firstEntry),
       instanceLabelTag,
       groupAirTimeLabel(group.entries),
     ]
