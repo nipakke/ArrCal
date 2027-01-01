@@ -2,9 +2,13 @@
   <div class="min-w-[800px] {showCovers ? 'max-md:min-w-[1180px]' : ''}">
     <!-- Day headers -->
     <div class="grid grid-cols-7 mb-1">
-      {#each dayHeaders as header}
-        <div class="text-center text-xs font-semibold uppercase tracking-wide opacity-60 py-2">
-          {header}
+      {#each dayHeaders as header, i}
+        <div class="text-center text-xs font-semibold uppercase tracking-wide py-2 {i === todayColumnIndex ? '' : 'opacity-60'}">
+          {#if i === todayColumnIndex}
+            <span class="inline-block rounded bg-primary px-2 py-0.5 text-primary-content">{header}</span>
+          {:else}
+            {header}
+          {/if}
         </div>
       {/each}
     </div>
@@ -41,4 +45,6 @@
   } = $props();
 
   const dayHeaders = $derived(weekdayLabels(weekStart));
+  const todayIndex = $derived(cells.findIndex((cell) => cell.date === today));
+  const todayColumnIndex = $derived(todayIndex >= 0 ? todayIndex % 7 : -1);
 </script>

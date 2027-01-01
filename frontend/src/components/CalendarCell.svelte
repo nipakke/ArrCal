@@ -18,6 +18,9 @@
       </div>
     </div>
   {/if}
+  {#if isToday && isCurrent}
+    <div class="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-primary" aria-hidden="true"></div>
+  {/if}
 </div>
 
 <script lang="ts">
