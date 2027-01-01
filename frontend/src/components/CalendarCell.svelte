@@ -11,8 +11,8 @@
   <!-- Entries on top - natural flow so cell expands to fit all entries -->
     <div class="relative z-10 opacity-77 hover:opacity-100 transition-all duration-150 p-0.5">
     <div class="space-y-0.5">
-      {#each entries as entry (entry.id)}
-        <EntryBadge {entry} {services} {showCovers} />
+      {#each groups as group (group.key)}
+        <EntryBadge {group} {services} {showCovers} />
       {/each}
     </div>
   </div>
@@ -22,6 +22,7 @@
   import EntryBadge from './EntryBadge.svelte';
   import type { ServiceStatus } from '../lib/api.js';
   import type { CalendarCell as CalendarCellType } from '../lib/grid.js';
+  import { groupDayEntries } from '../lib/grouping.js';
 
   let {
     cell,
@@ -39,5 +40,5 @@
 
   const isToday = $derived(cell.date === today);
   const isCurrent = $derived(cell.date.slice(0, 7) === currentMonth);
-  const entries = $derived(cell.entries);
+  const groups = $derived(groupDayEntries(cell.entries));
 </script>

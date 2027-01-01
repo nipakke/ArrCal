@@ -159,6 +159,7 @@ final class SonarrMapper implements ArrMapper
                 season: $record->seasonNumber,
                 episode: $record->episodeNumber,
                 airDateUtc: $record->airDateUtc,
+                seriesId: $record->seriesId,
             );
         }
 

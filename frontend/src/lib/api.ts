@@ -24,6 +24,7 @@ export interface MovieEntry extends EntryBase {
 export interface EpisodeEntry extends EntryBase {
   type: 'episode';
   seriesTitle: string | null;
+  seriesId: number | null;
   season: number | null;
   episode: number | null;
   airDateUtc: string;

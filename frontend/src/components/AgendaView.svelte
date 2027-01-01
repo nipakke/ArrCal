@@ -1,33 +1,50 @@
-{#snippet entryBody(entry: CalendarEntry)}
+{#snippet entryBody(group: DayGroup, status: MediaStatus)}
+  {const firstEntry = $derived(group.entries[0])}
+  {const isGroup = $derived(group.entries.length > 1)}
+  {const rangeLabel = $derived(episodeRangeLabel(group.entries))}
+  {const airTimeLabel = $derived(groupAirTimeLabel(group.entries))}
   <div class="flex-1 min-w-0">
     <div class="flex items-center gap-1.5 min-w-0">
       {#if !showCovers}
-        <StatusIcon status={entry.status} extraClass="size-4" />
+        <StatusIcon {status} extraClass="size-4" />
       {/if}
       <span class="text-base font-medium truncate min-w-0">
-        {displayTitle(entry)}
+        {displayTitle(firstEntry)}
       </span>
     </div>
-    {#if subtitle(entry)}
+    {#if isGroup && rangeLabel}
       <span class="flex gap-1 text-sm opacity-70">
-        <span class="truncate">{subtitle(entry)}</span>
-        {#if episodeTag(entry)}
-          <span class="shrink-0">({episodeTag(entry)})</span>
+        <span class="truncate">{rangeLabel}</span>
+      </span>
+    {:else if subtitle(firstEntry)}
+      <span class="flex gap-1 text-sm opacity-70">
+        <span class="truncate">{subtitle(firstEntry)}</span>
+        {#if episodeTag(firstEntry)}
+          <span class="shrink-0">({episodeTag(firstEntry)})</span>
         {/if}
       </span>
     {/if}
   </div>
   <div class="flex items-center gap-3 shrink-0">
-    {#if releaseTypeLabel(entry)}
-      <span class="text-sm opacity-70">{releaseTypeLabel(entry)}</span>
+    {#if releaseTypeLabel(firstEntry)}
+      <span class="text-sm opacity-70">{releaseTypeLabel(firstEntry)}</span>
     {/if}
-    {#if instanceLabel(entry)}
-      <span class="text-sm opacity-50">{instanceLabel(entry)}</span>
+    {#if instanceLabel(firstEntry)}
+      <span class="text-sm opacity-50">{instanceLabel(firstEntry)}</span>
     {/if}
-    {#if formatAirTime(entry)}
-      <span class="text-sm opacity-70">{formatAirTime(entry)}</span>
+    {#if airTimeLabel}
+      <span class="text-sm opacity-70">{airTimeLabel}</span>
     {/if}
   </div>
+{/snippet}
+
+{#snippet cardContent(group: DayGroup)}
+  {const firstEntry = $derived(group.entries[0])}
+  {const status = $derived(groupStatus(group.entries))}
+  {#if showCovers}
+    <Cover coverUrl={firstEntry.coverUrl} {status} class="w-14" />
+  {/if}
+  {@render entryBody(group, status)}
 {/snippet}
 
 <div class="w-full max-w-3xl mx-auto divide-y divide-base-300">
@@ -43,6 +60,7 @@
       </div>
     {:else}
       {const cell = $derived(item.cell)}
+      {const groups = $derived(groupDayEntries(cell.entries))}
       {const isToday = $derived(cell.date === today)}
       {const beforeMarker = $derived(items[i + 1]?.kind === 'today')}
       <section class="py-4 {isToday ? 'bg-primary/[0.07] -mx-4 md:-mx-8 px-4 md:px-8 rounded-none' : 'first:pt-0 last:pb-0'} {beforeMarker ? 'border-b-0' : ''}">
@@ -51,25 +69,23 @@
         </h3>
 
         <div class="space-y-1.5">
-          {#each cell.entries as entry (entry.id)}
-            {#if entry.url}
+          {#each groups as group (group.key)}
+            {const firstEntry = $derived(group.entries[0])}
+            {const url = $derived(group.entries.find((e) => e.url)?.url ?? null)}
+            {const tooltip = $derived(groupSummaryTooltip(group.entries) ?? undefined)}
+            {#if url}
               <a
-                href={entry.url}
+                href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="flex items-start gap-3 px-3 py-2 border-l-[3px] no-underline rounded-r-lg transition-all duration-150 hover:brightness-125 {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}"
+                title={tooltip}
+                class="flex items-start gap-3 px-3 py-2 rounded-lg no-underline transition-all duration-150 hover:brightness-125 {bgClass(firstEntry)}"
               >
-                {#if showCovers}
-                  <Cover coverUrl={entry.coverUrl} status={entry.status} class="w-14" />
-                {/if}
-                {@render entryBody(entry)}
+                {@render cardContent(group)}
               </a>
             {:else}
-              <div class="flex items-start gap-3 px-3 py-2 border-l-[3px] rounded-r-lg {STATUS_DISPLAY[entry.status].borderClass} {bgClass(entry)}">
-                {#if showCovers}
-                  <Cover coverUrl={entry.coverUrl} status={entry.status} class="w-14" />
-                {/if}
-                {@render entryBody(entry)}
+              <div title={tooltip} class="flex items-start gap-3 px-3 py-2 rounded-lg {bgClass(firstEntry)}">
+                {@render cardContent(group)}
               </div>
             {/if}
           {/each}
@@ -86,18 +102,21 @@
 </div>
 
 <script lang="ts">
-  import type { CalendarEntry, ServiceStatus } from '../lib/api.js';
+  import type { CalendarEntry, MediaStatus, ServiceStatus } from '../lib/api.js';
   import {
-    STATUS_DISPLAY,
     displayTitle,
+    episodeRangeLabel,
     episodeTag,
-    formatAirTime,
     formatDayHeading,
     formatShortDate,
+    groupAirTimeLabel,
+    groupStatus,
+    groupSummaryTooltip,
     releaseTypeLabel,
     subtitle,
   } from '../lib/display.js';
   import type { CalendarCell } from '../lib/grid.js';
+  import { groupDayEntries, type DayGroup } from '../lib/grouping.js';
   import { findService, serviceColor } from '../lib/sourceColor.js';
   import Cover from './Cover.svelte';
   import StatusIcon from './StatusIcon.svelte';

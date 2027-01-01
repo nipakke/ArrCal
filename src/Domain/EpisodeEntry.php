@@ -17,10 +17,11 @@ final readonly class EpisodeEntry
         public ?int $season,
         public ?int $episode,
         public string $airDateUtc,
+        public ?int $seriesId,
     ) {}
 
     /**
-     * @return array{id: string, type: string, instanceId: string, status: string, url: string|null, coverUrl: string|null, title: string, seriesTitle: string|null, season: int|null, episode: int|null, airDateUtc: string}
+     * @return array{id: string, type: string, instanceId: string, status: string, url: string|null, coverUrl: string|null, title: string, seriesTitle: string|null, season: int|null, episode: int|null, airDateUtc: string, seriesId: int|null}
      */
     public function toArray(): array
     {
@@ -36,6 +37,7 @@ final readonly class EpisodeEntry
             'season' => $this->season,
             'episode' => $this->episode,
             'airDateUtc' => $this->airDateUtc,
+            'seriesId' => $this->seriesId,
         ];
     }
 
