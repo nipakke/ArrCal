@@ -22,7 +22,7 @@ final class CalendarSource
 
     private const int STALE_SECONDS = 86400;
 
-    private const int QUEUE_TTL_SECONDS = 30;
+    private const int QUEUE_TTL_SECONDS = 15;
 
     private const int QUEUE_STALE_SECONDS = 300;
 

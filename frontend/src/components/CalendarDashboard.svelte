@@ -192,10 +192,10 @@
   import CalendarTopBar from './CalendarTopBar.svelte';
   import StatusIcon from './StatusIcon.svelte';
 
-  const STALE_TIME = 60_000;
+  const STALE_TIME = 15_000;
   const ACTIVE_REFETCH_INTERVAL = 2_000;
-  const QUEUE_REFETCH_INTERVAL = 30_000;
-  const IDLE_REFETCH_INTERVAL = 5 * 60 * 1000;
+  const QUEUE_REFETCH_INTERVAL = 15_000;
+  const IDLE_REFETCH_INTERVAL = 30_000;
 
   const todayState = useToday();
   let today = $derived(todayState.value);

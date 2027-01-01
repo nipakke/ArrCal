@@ -39,7 +39,7 @@ services:
       - RADARR_API_KEY=changeme
       - SONARR_URL=http://sonarr:8989
       - SONARR_API_KEY=changeme
-      - CACHE_TTL=300
+      - CACHE_TTL=60
     restart: unless-stopped
 ```
 
@@ -57,7 +57,7 @@ Add Radarr and Sonarr as sibling services or point to existing instances.
 | `SONARR_URL` | — | Sonarr instance URL for API calls (e.g. `http://sonarr:8989`) |
 | `SONARR_PUBLIC_URL` | `SONARR_URL` | Public URL for entry links; use when internal != external URL |
 | `SONARR_API_KEY` | — | Sonarr API key |
-| `CACHE_TTL` | `300` | Fresh calendar cache TTL in seconds; older data is served while refreshing for at least 24 hours. Queue data stays fresh for at most 30 seconds. `0` disables caching |
+| `CACHE_TTL` | `60` | Fresh calendar cache TTL in seconds; older data is served while refreshing for at least 24 hours. Queue data stays fresh for at most 15 seconds. `0` disables caching |
 | `RATE_LIMIT` | `120` | Max API requests per IP per window; `0` disables rate limiting. Covers have their own limit, five times as high |
 | `RATE_LIMIT_WINDOW` | `60` | Rate-limit window in seconds for both API and covers; `0` is treated as `1` |
 | `APP_ENV` | `production` | `local` for dev mode |
@@ -159,7 +159,7 @@ Returns a flat list of entries from all configured Radarr and Sonarr instances, 
 
 Movie status does not depend on today's date: a movie with a file is `downloaded`, a deleted movie is `error`, one Radarr reports as available is `missing`, and any other is `upcoming`; queue statuses (`downloading`, `queued`) take precedence over `missing` and `upcoming`. An episode with a file is `downloaded`, an unqueued future episode is `upcoming`, and an unqueued past one is `missing`. A movie can produce up to three entries, one per release type (`cinema`, `digital`, `physical`).
 
-Queue statuses are matched by movie or episode id and normally at most about 30 seconds old, or up to 5 minutes while the queue is slow or failing. An entry with a file stays `downloaded`; otherwise `downloading` (actively downloading, waiting for import or importing) wins over `queued` (queued, paused, delayed, download-client unavailable or warning). Failed, ignored, imported and unknown records do not change the calendar status. A failing or slow queue never hides or fails the calendar and adds no service `error`; when a queued item disappears, cached calendar data refreshes in the background with `refreshing: true`, and the item keeps its queue status until then, for at most 5 minutes.
+Queue statuses are matched by movie or episode id and normally at most about 15 seconds old, or up to 5 minutes while the queue is slow or failing. An entry with a file stays `downloaded`; otherwise `downloading` (actively downloading, waiting for import or importing) wins over `queued` (queued, paused, delayed, download-client unavailable or warning). Failed, ignored, imported and unknown records do not change the calendar status. A failing or slow queue never hides or fails the calendar and adds no service `error`; when a queued item disappears, cached calendar data refreshes in the background with `refreshing: true`, and the item keeps its queue status until then, for at most 5 minutes.
 
 Set `refresh=1` to bypass fresh, stale and failure caches and wait for upstream data; it still joins an upstream request already in flight. Any value other than exactly `1` is ignored. When data older than `CACHE_TTL` is available (up to `max(24 hours, CACHE_TTL)` old), ArrCal returns it immediately and refreshes in the background. If a refresh fails, old data is returned together with the instance `error` until a fetch succeeds or the data passes that age limit; retries wait about 15 seconds. Without usable old data, the error is cached for about 15 seconds before upstream is tried again. `CACHE_TTL=0` disables caching.
 
