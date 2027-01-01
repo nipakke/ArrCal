@@ -8,7 +8,7 @@ namespace ArrCal\Service;
  * Shared in-memory TTL cache with LRU eviction.
  *
  * Stores at most 200 entries in total. Expired entries are purged on access.
- * Configured via CACHE_TTL: unset or empty means 300 seconds, 0 disables storage.
+ * Configured via CACHE_TTL: unset or empty means 60 seconds, 0 disables storage.
  */
 final class CacheStore
 {
@@ -26,7 +26,7 @@ final class CacheStore
     {
         if ($ttl === null) {
             $env = \getenv('CACHE_TTL');
-            $ttl = $env === false || $env === '' ? 300 : (int) $env;
+            $ttl = $env === false || $env === '' ? 60 : (int) $env;
         }
 
         $this->defaultTtl = $ttl;
